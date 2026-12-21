@@ -1,244 +1,520 @@
-import { adessoARoma, aggiungiGiorni, formattaData, tipoGiorno } from "./calendario.js";
-import { corseDelGiorno, corseInCorso, partenza, posizione, prossimaCorsa } from "./corse.js";
+import { adessoARoma, aggiungiGiorni, formattaData, inVigore, tipoGiorno } from "./calendario.js";
+import { passaggi, prossimaCorsa, statoBus } from "./corse.js";
+import { ASPETTO, attesa, barra, inTesto, linkTreni, nomeBreve, nomeEsteso, pulito, STAZIONE, targa, tratta } from "./componenti.js";
 import { caricaAvvisi, caricaOrari } from "./dati.js";
-import { attivaSimulatore } from "./simulatore.js";
+import { creaSimulatore } from "./simulatore.js";
 
-const $ = (s) => document.querySelector(s);
-const pulito = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const SCHEDE = ["adesso", "linee", "biglietti", "info"];
+const $ = (id) => document.getElementById(id);
 const GESTORE = "https://www.tmobility.biz/servizi/trasporto-pubblico-locale/";
-const TRENI = "https://iechub.rfi.it/ArriviPartenze/ArrivalsDepartures/Monitor?placeId=1120&arrivals=False";
-const NOMI_TIPO = { feriale: "Feriale", sabato: "Sabato", festivo: "Festivo" };
+const SCHEDE = ["adesso", "linee", "biglietti", "info"];
+const VERSI = ["andata", "ritorno"];
+const TIPI = { feriale: "Feriale", sabato: "Sabato", festivo: "Festivo" };
 
-let dati, avvisi;
-let istante = () => new Date();
-const stato = { linea: 0, direzione: 0, tipo: null };
-let ultimoMinuto = null;
-let ultimaData = null;
+let dati, avvisi, corse, fermate, sim;
+const stato = {
+  scheda: "adesso", linea: "TU257", verso: "andata", evidenziata: null,
+  lineaTab: "TU257", versoTab: "andata", tipoTab: "feriale", modale: null, ultimaData: null,
+};
 
-const linea = () => dati.linee[stato.linea];
-const direzione = () => linea().direzioni[stato.direzione];
+/* ==== Dati derivati da orari.json ==== */
 
-function durata(minuti) {
-  if (minuti < 60) return `${minuti} min`;
-  const resto = minuti % 60;
-  return `${Math.floor(minuti / 60)} h${resto ? ` ${resto} min` : ""}`;
-}
-
-function quando(data, oggi) {
-  if (data === aggiungiGiorni(oggi, 1)) return "domani";
-  return formattaData(data, { weekday: "long", day: "numeric", month: "long" });
-}
-
-/** Fermate intermedie della linea, senza ripetizioni e senza capolinea. */
-function zone(l) {
-  const capolinea = new Set([l.direzioni[0].da, l.direzioni[0].a]);
-  return [...new Set(l.direzioni.flatMap((d) => d.fermate))].filter((f) => !capolinea.has(f));
-}
-
-/* ---- Pulsanti: si ridisegnano solo quando cambia una scelta ---- */
-
-function pulsanti(nome, voci, scelto) {
-  for (const gruppo of document.querySelectorAll(`[data-scelta="${nome}"]`)) {
-    if (gruppo.children.length !== voci.length) {
-      gruppo.innerHTML = voci.map(() => '<button type="button"></button>').join("");
+function preparaDati() {
+  corse = [];
+  const linee = new Map();
+  for (const l of dati.linee) {
+    for (const verso of VERSI) {
+      const d = l.direzioni.find((x) => (x.id === ASPETTO[l.codice].andata) === (verso === "andata"));
+      const nome = (f) => (f === STAZIONE ? "Borghetto FS" : f);
+      for (const [tipo, elenco] of Object.entries(d.corse)) {
+        elenco.forEach((c, i) => {
+          const p = passaggi(d, c);
+          corse.push({
+            id: `${l.codice}-${verso}-${tipo}-${i}`, linea: l.codice, verso, tipo, direzione: d, orari: c,
+            nome: `${nome(d.da)} → ${nome(d.a)}`, passaggi: p, inizio: p[0].min, fine: p.at(-1).min,
+          });
+        });
+      }
+      for (const f of d.fermate) linee.set(f, (linee.get(f) ?? new Set()).add(l.codice));
     }
-    voci.forEach((voce, i) => {
-      const b = gruppo.children[i];
-      b.innerHTML = voce.html;
-      b.dataset.valore = voce.valore;
-      if (nome === "linea") b.dataset.linea = voce.codice;
-      b.setAttribute("aria-pressed", voce.valore === scelto);
-    });
+  }
+  const primeFermate = ["Madonna Grande", STAZIONE, "Ospedale", "Frangelini"];
+  const posto = (f) => (primeFermate.indexOf(f) + 1 || 99);
+  fermate = [...linee].map(([nome, l]) => ({ nome, linee: [...l] }))
+    .sort((a, b) => posto(a.nome) - posto(b.nome) || a.nome.localeCompare(b.nome, "it"));
+}
+
+/** Momento mostrato, reale o simulato. `tipo` è "scaduto" fuori dal periodo di validità. */
+function momento() {
+  if (sim?.attivo) return { minuti: sim.minuti, tipo: sim.tipo, data: null };
+  const ora = adessoARoma();
+  return { ...ora, tipo: inVigore(dati, ora.data) ? tipoGiorno(ora.data, dati.eccezioni) : "scaduto" };
+}
+
+const corseDi = (linea, verso, tipo) => corse.filter((c) => c.linea === linea && c.verso === verso && c.tipo === tipo);
+const corseOggi = (m) => corse.filter((c) => c.tipo === m.tipo);
+const inViaggio = (elenco, m) => elenco.map((corsa) => ({ corsa, ...statoBus(corsa.passaggi, m.minuti) })).filter((s) => s.da);
+const future = (elenco, m) => elenco.filter((c) => c.inizio >= Math.floor(m.minuti)).sort((a, b) => a.inizio - b.inizio);
+
+/** Testo della prima partenza nei giorni successivi, es. "domani alle …". */
+function ripresa(direzione, m) {
+  if (!m.data) return "";
+  const p = prossimaCorsa(dati, direzione, m);
+  if (!p) return "";
+  const giorno = p.data === m.data ? "oggi" : p.data === aggiungiGiorni(m.data, 1) ? "domani"
+    : formattaData(p.data, { weekday: "long", day: "numeric", month: "long" });
+  return `${giorno} alle ${p.corsa[0]}`;
+}
+
+/** Aggiorna solo se cambia, per non perdere clic e fuoco durante gli aggiornamenti periodici. */
+function scrivi(id, html) {
+  const el = $(id);
+  if (el._html === html) return;
+  el._html = html;
+  el.innerHTML = html;
+}
+
+/* ==== Selettori comuni ad Adesso e Linee ==== */
+
+function disegnaLinee(id, scelta, azione, m) {
+  const vive = new Set(inViaggio(corseOggi(m), m).map((s) => s.corsa.linea));
+  scrivi(id, dati.linee.map((l) => {
+    const a = ASPETTO[l.codice];
+    const c = corseDi(l.codice, "andata", "feriale")[0];
+    const bordo = l.codice === scelta ? "border-2 border-active bg-surface shadow-sm" : "border border-hairline bg-surface/85 hover:border-zinc-400";
+    return `<button type="button" data-azione="${azione}" data-valore="${pulito(l.codice)}" aria-pressed="${l.codice === scelta}" class="rounded-xl p-3 text-left transition flex flex-col justify-between gap-1.5 ${bordo}">
+      <div class="flex items-center justify-between gap-1.5 w-full">
+        <div class="flex items-center gap-1.5 min-w-0">${targa(l.codice)}<span class="text-xs font-bold text-ink truncate">${pulito(l.nome)}</span></div>
+        <div class="flex items-center gap-1 shrink-0">${vive.has(l.codice)
+          ? '<span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700"><span class="w-2 h-2 rounded-full bg-live live-dot"></span>Attiva</span>'
+          : `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-canvas border border-hairline text-muted">${a.etichetta}</span>`}</div>
+      </div>
+      <div class="space-y-0.5">
+        <p class="text-[11px] font-semibold text-ink leading-snug"><span class="text-muted font-medium">Capolinea:</span> ${pulito(c.nome.replace("→", "↔"))}</p>
+        <p class="text-[11px] text-muted leading-snug">${pulito(a.zone)}</p>
+      </div>
+    </button>`;
+  }).join(""));
+}
+
+function segna(bottone, attivo) {
+  bottone.classList.toggle("bg-active", attivo);
+  bottone.classList.toggle("text-white", attivo);
+  bottone.classList.toggle("text-muted", !attivo);
+  bottone.classList.toggle("hover:text-ink", !attivo);
+  bottone.setAttribute("aria-pressed", attivo);
+}
+
+function disegnaVersi(prefisso, linea, scelto) {
+  for (const verso of VERSI) {
+    const b = $(`${prefisso}-dir-${verso}`);
+    b.textContent = `${verso === "andata" ? "Andata" : "Ritorno"} · ${corseDi(linea, verso, "feriale")[0].nome}`;
+    segna(b, verso === scelto);
   }
 }
 
-function disegnaScelte() {
-  document.body.dataset.linea = linea().codice;
-  pulsanti("linea", dati.linee.map((l, i) => ({
-    valore: i, codice: l.codice,
-    html: `<strong>${pulito(l.codice)}</strong><span>${pulito(l.nome)}</span><span class="zone">${pulito(zone(l).slice(0, 4).join(", "))}</span>`,
-  })), stato.linea);
-  pulsanti("direzione", linea().direzioni.map((d, i) => ({
-    valore: i, html: d.id === "verso-magliano" ? "Verso Magliano" : "Verso Borghetto FS",
-  })), stato.direzione);
-  pulsanti("tipo", ["feriale", "sabato"].map((t) => ({ valore: t, html: NOMI_TIPO[t] })), stato.tipo);
-}
+/* ==== Adesso ==== */
 
-/* ---- Adesso ---- */
+function disegnaTratta(m) {
+  disegnaLinee("metro-line-selector", stato.linea, "selectMetroLine", m);
+  disegnaVersi("metro", stato.linea, stato.verso);
+  const { colore } = ASPETTO[stato.linea];
+  const oggi = corseDi(stato.linea, stato.verso, m.tipo);
+  const vivi = inViaggio(oggi, m);
+  const vivo = vivi[0];
+  const prossima = vivo ? null : future(oggi, m)[0];
+  const riferimento = vivo?.corsa ?? prossima ?? oggi[0] ?? corseDi(stato.linea, stato.verso, "feriale")[0];
 
-function disegnaProssima(ora) {
-  const d = direzione();
-  const p = prossimaCorsa(dati, d, ora);
-  const zoneLinea = `<p class="dati-linea">${pulito(d.da)} → ${pulito(d.a)}</p>`;
-  // Chi aspetta più avanti deve sapere che un bus partito prima può ancora passare.
-  const inViaggio = corseInCorso(corseDelGiorno(dati, d, ora.data), ora.minuti).filter((c) => partenza(c) < Math.floor(ora.minuti))
-    .map((c) => `<p class="in-viaggio">Già in viaggio: bus delle ${c[0]}, al capolinea alle ${c.at(-1)}</p>`).join("");
-  if (!p) {
-    $("#prossima").innerHTML = `<p class="messaggio">Nessuna partenza da mostrare</p>
-      <p>L'orario salvato non copre i prossimi giorni. Controlla sul <a href="${GESTORE}">sito del gestore</a>.</p>${zoneLinea}`;
-    return;
+  scrivi("metro-route-summary", `<strong class="text-ink">Percorso:</strong> ${riferimento.passaggi.map((p) => pulito(nomeBreve(p.fermata))).join(" → ")}`);
+
+  const successive = future(oggi, m).filter((c) => c !== prossima);
+  const riparte = ripresa(riferimento.direzione, m);
+  let punto = "bg-zinc-300", testo;
+  if (m.tipo === "scaduto") {
+    punto = "bg-red-500";
+    testo = "Orario non più valido: verifica sul sito del gestore";
+  } else if (m.tipo === "festivo") {
+    punto = "bg-amber-500";
+    testo = `Oggi nessuna corsa (festivo)${riparte ? ` · Si riparte ${riparte}` : ""}`;
+  } else if (vivo) {
+    punto = "bg-live live-dot";
+    testo = `Stima in transito: ${nomeBreve(vivo.da.fermata)} → ${nomeBreve(vivo.a.fermata)} (~${vivo.attesa} min)`
+      + (vivi.length > 1 ? ` · ${vivi.length} bus in viaggio` : "")
+      + (successive[0] ? ` · Prossima partenza alle ${successive[0].orari[0]}` : " · Ultima partenza di oggi");
+  } else if (prossima) {
+    punto = "bg-zinc-400";
+    testo = `Nessun bus stimato ora · Prossima partenza indicativa alle ${prossima.orari[0]} (${attesa(prossima.inizio - m.minuti)})`;
+  } else {
+    testo = `Corse di oggi terminate${riparte ? ` · Prossima partenza ${riparte}` : ""}`;
   }
-  const oggi = p.data === ora.data;
-  const attesa = partenza(p.corsa) - Math.floor(ora.minuti);
-  const testo = !oggi ? quando(p.data, ora.data) : attesa === 0 ? "in partenza adesso" : `tra ${durata(attesa)}`;
-  const altre = corseDelGiorno(dati, d, p.data).filter((c) => partenza(c) > partenza(p.corsa)).map((c) => c[0]);
-  const senzaCorse = tipoGiorno(ora.data, dati.eccezioni) === "festivo";
-  const premessa = oggi ? "Prossima partenza"
-    : senzaCorse ? "Oggi nessuna corsa. Si riparte" : "Oggi nessun'altra partenza. Si riparte";
-  $("#prossima").innerHTML = `${inViaggio}<p>${premessa}</p>
-    <p class="orario">${p.corsa[0]}</p>
-    <p class="attesa">${testo}</p>
-    ${zoneLinea}
-    <p class="poi">${altre.length ? `Poi: ${altre.join(", ")}` : oggi ? "È l'ultima corsa di oggi." : "È l'unica corsa del giorno."}</p>`;
+  $("metro-status-dot").className = `w-2.5 h-2.5 rounded-full shrink-0 ${punto}`;
+  $("metro-status-summary").textContent = testo;
+  $("metro-overall-progress-wrap").classList.toggle("hidden", !vivo);
+  if (vivo) {
+    $("metro-overall-progress-label").textContent = `${vivo.percTotale}%`;
+    $("metro-overall-progress-bar").style.cssText = `width:${vivo.percTotale}%; background:${colore};`;
+  }
+
+  scrivi("metro-track-container", tratta({
+    passaggi: riferimento.passaggi, vivi, colore,
+    scheda(p, { prima, ultima, superata, successiva }) {
+      const nota = superata ? "Superata (stima)"
+        : vivo ? `Prevista ${attesa(p.min - m.minuti)}`
+        : prossima && prima ? `Partenza indicativa ${attesa(p.min - m.minuti)}`
+        : prima ? "Capolinea di partenza" : ultima ? "Capolinea di arrivo" : "Fermata intermedia";
+      const cornice = stato.evidenziata === p.fermata ? "border-ink bg-zinc-50 ring-1 ring-ink"
+        : successiva ? "border-zinc-300 bg-canvas" : "border-hairline bg-surface hover:border-zinc-300";
+      return `<div data-azione="openStopModal" data-valore="${pulito(p.fermata)}" class="rounded-xl border px-3.5 py-2.5 cursor-pointer transition ${cornice}">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs sm:text-sm ${prima || ultima || successiva ? "font-bold" : "font-semibold"} text-ink truncate">${pulito(nomeBreve(p.fermata))}</p>
+            <p class="text-[11px] ${successiva ? "font-semibold text-emerald-700" : "text-muted"} mt-0.5">${nota}</p>
+          </div>
+          <span class="text-xs sm:text-sm font-bold tabular shrink-0 ${superata ? "text-muted" : "text-ink"}">${p.ora}</span>
+        </div>
+        ${p.fermata === STAZIONE ? linkTreni() : ""}
+      </div>`;
+    },
+  }));
 }
 
-function disegnaPercorso(ora) {
-  const d = direzione();
-  const ultima = d.fermate.length - 1;
-  const viaggi = corseInCorso(corseDelGiorno(dati, d, ora.data), ora.minuti)
-    .map((corsa) => ({ corsa, pos: posizione(corsa, ora.minuti) }));
-  // Con più bus in viaggio gli orari mostrati sono quelli del primo della fila.
-  const primo = viaggi[0];
-  const prossima = primo ? null : prossimaCorsa(dati, d, ora);
-  const corsa = primo?.corsa ?? prossima?.corsa;
-  const titolo = primo
-    ? `In viaggio: corsa delle ${viaggi.map((v) => v.corsa[0]).join(" e delle ")}`
-    : corsa ? `Corsa delle ${corsa[0]}` : "Percorso";
+function disegnaGiorno(m) {
+  const el = $("day-context-banner");
+  const eccezione = dati.eccezioni.find((e) => e.data === m.data);
+  const base = "rounded-xl border p-3.5 text-xs leading-relaxed";
+  if (m.tipo === "festivo") {
+    el.className = `${base} border-amber-300 bg-amber-50 text-amber-950`;
+    el.innerHTML = "<strong>Giorno festivo / domenica:</strong> le linee TU257, TU255 e TU256 non sono attive la domenica e nei festivi.";
+  } else if (eccezione) {
+    el.className = `${base} border-amber-300 bg-amber-50 text-amber-950`;
+    el.innerHTML = `<strong>Oggi vale l'orario del ${pulito(eccezione.tipo)}</strong> (${pulito(eccezione.motivo)}). Le corse mostrate ne tengono già conto.`;
+  } else if (m.tipo === "sabato") {
+    el.className = `${base} border-hairline bg-surface text-muted`;
+    el.innerHTML = '<strong class="text-ink">Orario del sabato:</strong> alcune corse sono diverse da quelle feriali.';
+  } else el.className = "hidden";
+}
 
-  const fermate = d.fermate.map((nome, i) => {
-    const orario = corsa?.[i];
-    const passata = primo && i <= primo.pos;
-    const treni = nome === "Borghetto Stazione FS" ? `<small><a href="${pulito(TRENI)}">Tabellone treni</a></small>` : "";
-    const lato = !corsa ? "" : orario ? `<time>${orario}</time>` : '<span class="salta">non ferma</span>';
-    return `<li class="${passata ? "passata" : ""}"><span>${pulito(nome)}${treni}</span>${lato}</li>`;
-  }).join("");
-  const bus = viaggi.map((v) =>
-    `<span class="bus" role="img" aria-label="Posizione stimata del bus delle ${v.corsa[0]}" style="top:calc(var(--passo) * ${(v.pos + 0.5).toFixed(3)})">🚌</span>`).join("");
-  const nuovo = `<h2>${titolo}</h2>
-    <div class="binario">
-      <div class="barra"><div class="riempimento" style="height:${primo ? ((primo.pos / ultima) * 100).toFixed(2) : 0}%"></div></div>
-      ${bus}<ol class="fermate">${fermate}</ol>
+function disegnaBus(m) {
+  const oggi = corseOggi(m);
+  const vivi = inViaggio(oggi, m);
+  $("active-bus-count").textContent = `${vivi.length} ${vivi.length === 1 ? "previsto" : "previsti"}`;
+  const riquadro = (html) => `<div class="bg-surface border border-hairline rounded-xl p-4 text-xs text-muted">${html}</div>`;
+  if (m.tipo === "scaduto") return scrivi("active-buses-container", riquadro("Gli orari salvati non sono validi per oggi."));
+  if (m.tipo === "festivo") return scrivi("active-buses-container", riquadro('Nessun bus programmato oggi (giorno festivo). Puoi vedere gli orari nella scheda <strong class="text-ink">Linee</strong>.'));
+  if (vivi.length === 0) {
+    const c = future(oggi, m)[0];
+    if (!c) return scrivi("active-buses-container", riquadro("Corse programmate terminate per oggi."));
+    return scrivi("active-buses-container", `<div class="bg-surface border border-hairline rounded-xl p-4 space-y-2.5">
+      <p class="text-xs text-muted">Nessun bus previsto in corsa in questo momento.</p>
+      <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-hairline">
+        <div class="flex items-center gap-2 min-w-0">${targa(c.linea)}
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-ink truncate">Prossima: ${pulito(c.nome)}</p>
+            <p class="text-[11px] text-muted tabular">Partenza indicativa ${c.orari[0]} da ${pulito(nomeBreve(c.passaggi[0].fermata))}</p>
+          </div>
+        </div>
+        <span class="text-xs font-bold tabular text-ink bg-canvas border border-hairline px-2 py-1 rounded-md shrink-0">${attesa(c.inizio - m.minuti)}</span>
+      </div>
+    </div>`);
+  }
+  scrivi("active-buses-container", vivi.map((s) => `<div class="bg-surface border border-hairline rounded-xl p-3.5 space-y-2.5">
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">${targa(s.corsa.linea)}
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-ink truncate">${pulito(s.corsa.nome)}</p>
+          <p class="text-[11px] text-muted truncate">Prossima (stima): <strong class="text-ink">${pulito(nomeBreve(s.a.fermata))}</strong> (${s.a.ora})</p>
+        </div>
+      </div>
+      <span class="text-xs font-bold tabular text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded shrink-0">~${s.attesa} min</span>
     </div>
-    <p class="nota">${primo ? "Posizione stimata sugli orari programmati, non rilevata dal bus." : "Il bus compare qui quando una corsa è in viaggio."}</p>`;
-  if ($("#percorso").dataset.html !== nuovo) {
-    // Non toglie il fuoco al link dei treni quando si aggiorna la posizione.
-    const fuoco = $("#percorso").contains(document.activeElement);
-    $("#percorso").innerHTML = nuovo;
-    $("#percorso").dataset.html = nuovo;
-    if (fuoco) $("#percorso a")?.focus({ preventScroll: true });
+    <div class="w-full h-1.5 bg-canvas rounded-full overflow-hidden border border-hairline/60">${barra(s.percTotale, ASPETTO[s.corsa.linea].colore)}</div>
+    <div class="flex items-center justify-between gap-2 pt-0.5">
+      <button type="button" data-azione="openTripTrackerModal" data-valore="${s.corsa.id}" class="text-xs font-semibold text-ink hover:underline">Dettaglio corsa</button>
+      <button type="button" data-azione="focusTripInMetro" data-valore="${s.corsa.id}" class="text-xs font-semibold text-ink bg-canvas hover:bg-zinc-200/70 border border-hairline px-2.5 py-1 rounded-md transition">Mostra sulla tratta</button>
+    </div>
+  </div>`).join(""));
+}
+
+function disegnaFermate(m) {
+  $("stops-count-label").textContent = `${fermate.length} fermate`;
+  const oggi = corseOggi(m);
+  scrivi("stops-list-container", fermate.map((f) => {
+    const partenze = oggi.flatMap((c) => c.passaggi.slice(0, -1)
+      .filter((p) => p.fermata === f.nome && p.min >= Math.floor(m.minuti)).map((p) => ({ c, p })))
+      .sort((a, b) => a.p.min - b.p.min).slice(0, 3);
+    const elenco = partenze.map(({ c, p }) => `<div class="py-1.5 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${ASPETTO[c.linea].colore}"></span>
+          <span class="font-bold tabular text-ink">${p.ora}</span>
+          <span class="text-muted truncate">${pulito(c.nome)}</span>
+        </div>
+        <span class="font-semibold tabular shrink-0 ${p.min - m.minuti <= 15 ? "text-emerald-700" : "text-ink"}">${attesa(p.min - m.minuti)}</span>
+      </div>`).join("");
+    const vuoto = m.tipo === "festivo" ? "Nessuna corsa nei giorni festivi."
+      : m.tipo === "scaduto" ? "Orario non più valido." : "Nessun'altra partenza indicativa oggi.";
+    return `<div data-azione="openStopModal" data-valore="${pulito(f.nome)}" class="bg-surface border border-hairline hover:border-zinc-400 rounded-xl p-3.5 cursor-pointer transition space-y-1.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-ink truncate">${pulito(nomeBreve(f.nome))}</h3>
+          <p class="text-[11px] text-muted truncate">${pulito(nomeEsteso(f.nome))}</p>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">${f.linee.map((l) => targa(l, true)).join("")}</div>
+      </div>
+      ${elenco ? `<div class="divide-y divide-hairline/70 pt-1">${elenco}</div>` : `<p class="text-[11px] text-muted pt-1">${vuoto}</p>`}
+    </div>`;
+  }).join(""));
+}
+
+/* ==== Finestre di dettaglio ==== */
+
+function apriModale(intestazione, corpo) {
+  scrivi("modal-header", intestazione);
+  scrivi("modal-body", corpo);
+  $("detail-modal").classList.remove("hidden");
+}
+
+function mostraFermata(nome) {
+  const m = momento();
+  // Nei festivi si consultano gli orari feriali, senza attenuare quelli "passati".
+  const tipo = m.tipo in TIPI && m.tipo !== "festivo" ? m.tipo : "feriale";
+  const passa = corse.filter((c) => c.tipo === tipo).flatMap((c) => c.passaggi
+    .flatMap((p, i) => (p.fermata === nome ? [{ c, p, arrivo: i === c.passaggi.length - 1 }] : [])))
+    .sort((a, b) => a.p.min - b.p.min);
+  apriModale(`<h3 class="text-sm font-bold text-ink truncate">${pulito(nomeBreve(nome))}</h3>
+    <p class="text-[11px] text-muted truncate">${pulito(nomeEsteso(nome))} · Orari indicativi</p>`,
+  `<button type="button" data-azione="focusStopInMetro" data-valore="${pulito(nome)}" class="w-full py-2 px-3 rounded-lg bg-active text-white text-xs font-semibold hover:bg-zinc-800 transition">Vedi sulla tratta</button>
+    ${nome === STAZIONE ? `<div class="rounded-xl border border-hairline bg-canvas px-3 py-2">${linkTreni("")}</div>` : ""}
+    <div>
+      <p class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Tutti i passaggi, orario ${tipo} (${passa.length})</p>
+      <div>${passa.map(({ c, p, arrivo }) => `<div class="flex items-center justify-between py-2 border-b border-hairline/70 last:border-0 text-xs ${m.tipo === tipo && p.min < Math.floor(m.minuti) ? "opacity-45" : ""}">
+        <div class="flex items-center gap-2.5 min-w-0"><span class="font-bold tabular text-ink w-11 shrink-0">${p.ora}</span>${targa(c.linea, true)}<span class="text-muted truncate">${pulito(c.nome)}${arrivo ? " (Arrivo)" : ""}</span></div>
+      </div>`).join("")}</div>
+    </div>`);
+}
+
+function mostraCorsa(id) {
+  const m = momento();
+  const corsa = corse.find((c) => c.id === id);
+  const vivi = corsa.tipo === m.tipo ? inViaggio([corsa], m) : [];
+  const s = vivi[0];
+  const { colore } = ASPETTO[corsa.linea];
+  const fascia = s
+    ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950 space-y-1.5">
+        <p class="font-bold flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-live live-dot shrink-0"></span>Stima: ${pulito(nomeBreve(s.da.fermata))} → ${pulito(nomeBreve(s.a.fermata))}</p>
+        <p class="text-[11px] text-emerald-800 tabular">${Math.round(s.percTratto)}% del tratto · Arrivo previsto tra ~${s.attesa} min (${s.a.ora})</p>
+        <div class="w-full h-1.5 bg-emerald-200/70 rounded-full overflow-hidden">${barra(s.percTotale, colore)}</div>
+      </div>`
+    : `<div class="rounded-xl bg-canvas border border-hairline p-3 text-xs text-muted">Corsa non prevista in transito all'orario corrente (${inTesto(m.minuti)}).</div>`;
+  apriModale(`<div class="flex items-center gap-2">${targa(corsa.linea)}<h3 class="text-sm font-bold text-ink truncate">${pulito(corsa.nome)}</h3></div>
+    <p class="text-[11px] text-muted mt-0.5">Avanzamento stimato su orario programmato (non GPS)</p>`,
+  `${fascia}<div class="pt-1">${tratta({
+    passaggi: corsa.passaggi, vivi, colore, modale: true,
+    scheda: (p, { superata, successiva }) => `<div class="flex items-center justify-between gap-2 py-1 min-w-0">
+      <span class="text-xs ${superata ? "text-muted" : successiva ? "font-bold text-ink" : "font-medium text-ink"} truncate">${pulito(nomeBreve(p.fermata))}</span>
+      <div class="flex items-center gap-2 shrink-0 tabular text-xs">
+        <span class="text-[11px] text-muted">${superata ? "Superata" : s ? attesa(p.min - m.minuti) : ""}</span>
+        <span class="font-bold text-ink w-11 text-right">${p.ora}</span>
+      </div>
+    </div>`,
+  })}</div>`);
+}
+
+/* ==== Linee ==== */
+
+function disegnaTabella(m) {
+  disegnaLinee("sched-line-selector", stato.lineaTab, "selectScheduleLine", m);
+  disegnaVersi("sched", stato.lineaTab, stato.versoTab);
+  for (const t of ["feriale", "sabato"]) segna($(`sched-tipo-${t}`), t === stato.tipoTab);
+
+  const elenco = corseDi(stato.lineaTab, stato.versoTab, stato.tipoTab);
+  const righe = elenco[0].direzione.fermate;
+  const eOggi = m.tipo === stato.tipoTab;
+  const vive = new Set(eOggi ? inViaggio(elenco, m).map((s) => s.corsa) : []);
+  const prossima = eOggi ? future(elenco, m).find((c) => !vive.has(c)) : null;
+  const numero = (c) => elenco.indexOf(c) + 1;
+
+  scrivi("sched-route-summary", `<strong class="text-ink">Fermate in ordine:</strong> ${righe.map((f) => pulito(nomeBreve(f))).join(" → ")}`);
+  $("sched-table-subtitle").textContent = `${stato.lineaTab} · ${elenco[0].nome} · ${TIPI[stato.tipoTab]} (${elenco.length} ${elenco.length === 1 ? "corsa" : "corse"})`;
+
+  const [aspetto, testo] = m.tipo === "scaduto" ? ["border-red-200 bg-red-50 text-red-900", "Orario non più valido"]
+    : m.tipo === "festivo" ? ["border-amber-300 bg-amber-50 text-amber-950", "Festivo · Servizio non attivo oggi"]
+    : !eOggi ? ["border-hairline bg-surface text-muted", `Oggi vale l'orario ${m.tipo === "sabato" ? "del sabato" : "feriale"}`]
+    : vive.size ? ["border-emerald-200 bg-emerald-50 text-emerald-800", `${[...vive].map((c) => `Corsa ${numero(c)}`).join(" e ")} in transito ora (stima)`]
+    : prossima ? ["border-hairline bg-surface text-ink", `Prossima: Corsa ${numero(prossima)} alle ${prossima.orari[0]} (${attesa(prossima.inizio - m.minuti)})`]
+    : ["border-hairline bg-surface text-muted", "Corse di oggi terminate"];
+  $("sched-next-pill").className = `text-[11px] font-semibold px-2.5 py-1 rounded-md border tabular ${aspetto}`;
+  $("sched-next-pill").textContent = testo;
+
+  const passata = (c) => eOggi && !vive.has(c) && c.inizio < m.minuti;
+  scrivi("sched-thead", `<tr class="bg-canvas text-muted border-b border-hairline"><th scope="col" class="sticky-col bg-canvas py-2.5 px-3 text-left font-bold text-ink border-r border-hairline min-w-[160px]">Fermata</th>${elenco.map((c) => {
+    const [classe, nota] = vive.has(c) ? ["bg-emerald-600 text-white", "In corso"] : c === prossima ? ["bg-active text-white", "Prossima"] : [passata(c) ? "text-zinc-400" : "", ""];
+    return `<th scope="col" class="py-2.5 px-3 text-center font-bold whitespace-nowrap ${classe}">${nota ? `<span class="block text-[9px] font-extrabold tracking-wider uppercase opacity-95">${nota}</span>` : ""}Corsa ${numero(c)}</th>`;
+  }).join("")}</tr>`);
+  scrivi("sched-tbody", righe.map((f, i) => {
+    const dispari = i % 2 === 1;
+    const capolinea = i === 0 || i === righe.length - 1;
+    return `<tr class="${dispari ? "bg-canvas/40" : "bg-surface"}"><th scope="row" class="sticky-col ${dispari ? "bg-[#FAF9F7]" : "bg-surface"} py-2.5 px-3 border-r border-hairline text-left ${capolinea ? "font-bold text-ink" : "font-medium text-muted"}">${pulito(nomeBreve(f))}</th>${elenco.map((c) => {
+      const classe = vive.has(c) ? "bg-emerald-50 font-bold text-emerald-950" : c === prossima ? "bg-zinc-100 font-bold text-ink" : passata(c) ? "text-zinc-400" : "";
+      return `<td class="py-2.5 px-3 text-center whitespace-nowrap ${classe}">${c.orari[i] ?? "–"}</td>`;
+    }).join("")}</tr>`;
+  }).join(""));
+}
+
+/** Porta in vista la colonna in corso o la prossima. */
+function scorriTabella() {
+  const colonna = $("sched-thead").querySelector(".bg-emerald-600, .bg-active");
+  const riquadro = $("sched-thead").closest(".overflow-x-auto");
+  riquadro.scrollLeft = colonna ? colonna.offsetLeft - riquadro.querySelector("th").offsetWidth - 12 : 0;
+}
+
+/* ==== Info e parti fisse ==== */
+
+const breve = (d) => formattaData(d, { day: "2-digit", month: "2-digit", year: "numeric" });
+
+function disegnaFisse() {
+  const periodo = `In vigore dal ${breve(dati.valido_dal)} al ${breve(dati.valido_al)}`;
+  const verifica = `Orari verificati il ${breve(dati.verificato_il)}`;
+  document.querySelector("[data-verifica]").innerHTML = `<strong class="text-ink">${verifica}.</strong>`;
+  $("sched-period-subtitle").textContent = `${verifica} · ${periodo}.`;
+  $("data-updated-badge").textContent = verifica;
+  $("data-source-note").textContent = `${periodo}. Fonte: PDF di T-Mobility S.r.l., calendario del portale ASTRAL UdR 6.`;
+  $("fonti-list").innerHTML = dati.linee.map((l) =>
+    `<a href="${pulito(l.fonte.url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg border border-hairline bg-canvas hover:bg-zinc-200/70 text-xs font-semibold text-ink transition">PDF ${pulito(l.codice)} ↗</a>`).join("");
+}
+
+function disegnaAvvisi() {
+  const { data } = adessoARoma();
+  const attivi = avvisi.filter((a) => a.dal <= data && data <= a.al);
+  $("notices-count-label").textContent = `${attivi.length} ${attivi.length === 1 ? "avviso" : "avvisi"}`;
+  $("desk-info-badge").textContent = attivi.length;
+  $("desk-info-badge").classList.toggle("hidden", !attivi.length);
+  $("mob-info-dot").classList.toggle("hidden", !attivi.length);
+  scrivi("notices-board", attivi.map((a) => `<article class="rounded-xl border p-4 space-y-1.5 ${a.importante ? "border-amber-200 bg-amber-50/40" : "border-hairline bg-surface"}">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${a.importante ? "bg-amber-500 text-white" : "bg-zinc-200 text-ink"} shrink-0">${pulito(a.categoria)}</span>
+      <span class="text-[11px] font-medium text-muted tabular truncate">${pulito(a.data)}</span>
+    </div>
+    <h4 class="text-sm font-bold text-ink">${pulito(a.titolo)}</h4>
+    <p class="text-xs text-muted leading-relaxed">${pulito(a.testo)}</p>
+    <a href="${pulito(a.link)}" target="_blank" rel="noopener noreferrer" class="inline-block text-xs font-semibold text-ink underline mt-1">${pulito(a.etichetta_link)} ↗</a>
+  </article>`).join("") || '<div class="bg-surface border border-hairline rounded-xl p-4 text-xs text-muted">Nessun avviso attivo in bacheca.</div>');
+}
+
+function avvisoGenerale(titolo, testo) {
+  $("avviso-generale").classList.toggle("hidden", !titolo);
+  if (titolo) scrivi("avviso-generale", `<div role="alert" class="rounded-xl border border-red-300 bg-red-50 p-3.5 text-sm text-red-950 leading-relaxed"><strong>${titolo}</strong> ${testo} <a href="${GESTORE}" class="font-semibold underline">Sito del gestore ↗</a></div>`);
+}
+
+function disegnaTestata(m) {
+  $("header-clock-text").textContent = `${sim?.attivo ? "Sim " : ""}${inTesto(m.minuti)}`;
+  const eccezione = dati.eccezioni.some((e) => e.data === m.data);
+  $("header-day-badge").textContent = m.tipo === "scaduto" ? "Orario scaduto" : eccezione ? `Orario ${m.tipo}` : TIPI[m.tipo];
+  $("header-status-dot").className = `w-2 h-2 rounded-full ${sim?.attivo ? "bg-amber-500 live-dot" : m.tipo === "scaduto" ? "bg-red-500" : m.tipo === "festivo" ? "bg-amber-500" : "bg-live"}`;
+}
+
+function aggiorna() {
+  const m = momento();
+  const giorno = m.data ?? `sim-${m.tipo}`;
+  if (giorno !== stato.ultimaData) {
+    // A ogni nuovo giorno la tabella torna sull'orario valido.
+    stato.ultimaData = giorno;
+    stato.tipoTab = m.tipo === "sabato" ? "sabato" : "feriale";
+    disegnaAvvisi();
   }
+  disegnaTestata(m);
+  if (m.tipo === "scaduto") {
+    avvisoGenerale("Orario non valido per oggi.", `Gli orari salvati valgono dal ${breve(dati.valido_dal)} al ${breve(dati.valido_al)}. Verifica quelli attuali sul`);
+  } else avvisoGenerale();
+  if (stato.scheda === "adesso") {
+    disegnaGiorno(m);
+    disegnaTratta(m);
+    disegnaBus(m);
+    disegnaFermate(m);
+  } else if (stato.scheda === "linee") disegnaTabella(m);
+  if (stato.modale) mostraCorsa(stato.modale);
 }
 
-/* ---- Linee ---- */
+/* ==== Azioni ==== */
 
-function disegnaTabella(ora, scorri) {
-  const d = direzione();
-  const corse = d.corse[stato.tipo];
-  const oggi = corseDelGiorno(dati, d, ora.data);
-  const eOggi = oggi === corse;
-  const inCorso = new Set(eOggi ? corseInCorso(corse, ora.minuti) : []);
-  const successiva = eOggi ? corse.find((c) => partenza(c) >= Math.floor(ora.minuti) && !inCorso.has(c)) : null;
-  const classe = (c) => inCorso.has(c) ? "in-corso" : c === successiva ? "prossima-corsa"
-    : eOggi && partenza(c) < ora.minuti ? "passata" : "";
-  const etichetta = (c) => inCorso.has(c) ? '<span class="etichetta">In corso</span>'
-    : c === successiva ? '<span class="etichetta">Prossima</span>' : `<span class="nascosto">Corsa delle ${c[0]}</span>`;
-
-  $("#nota-tabella").textContent = `${linea().codice}, ${linea().nome}: ${d.da} → ${d.a}. ${corse.length} ${corse.length === 1 ? "corsa" : "corse"}, `
-    + (stato.tipo === "sabato" ? "sabato e giorni con orario del sabato." : "dal lunedì al venerdì non festivi.");
-  const contenitore = $("#tabella");
-  const sinistra = contenitore.scrollLeft;
-  contenitore.innerHTML = `<table>
-    <thead><tr><th scope="col">Fermata</th>${corse.map((c) => `<th scope="col" class="${classe(c)}">${etichetta(c)}</th>`).join("")}</tr></thead>
-    <tbody>${d.fermate.map((f, i) => `<tr><th scope="row">${pulito(f)}</th>${corse.map((c) => `<td class="${classe(c)}">${c[i] ?? "–"}</td>`).join("")}</tr>`).join("")}</tbody>
-  </table>`;
-  const meta = contenitore.querySelector("thead .in-corso, thead .prossima-corsa");
-  contenitore.scrollLeft = !scorri ? sinistra
-    : meta ? meta.offsetLeft - contenitore.querySelector("th").offsetWidth - 16 : 0;
-}
-
-/* ---- Parti comuni ---- */
-
-function disegnaTestata(ora) {
-  const tipo = tipoGiorno(ora.data, dati.eccezioni);
-  const m = Math.floor(ora.minuti);
-  $("#ora").textContent = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  const speciale = dati.eccezioni.some((e) => e.data === ora.data);
-  $("#giorno").textContent = `${formattaData(ora.data, { weekday: "short", day: "numeric", month: "short" })}, `
-    + (speciale ? `orario del ${tipo}` : tipo);
-}
-
-function disegnaAvvisi(ora) {
-  const pezzi = avvisi.filter((a) => a.dal <= ora.data && ora.data <= a.al)
-    .map((a) => `<p class="avviso"><strong>${pulito(a.titolo)}</strong>${pulito(a.testo)}</p>`);
-  if (ora.data > dati.valido_al) {
-    pezzi.unshift(`<p class="avviso grave" role="alert"><strong>Orario scaduto</strong>Questi orari valevano fino al ${formattaData(dati.valido_al, { day: "numeric", month: "long", year: "numeric" })}. Controlla quelli nuovi sul <a href="${GESTORE}">sito del gestore</a>.</p>`);
+function apriScheda(nome) {
+  stato.scheda = nome;
+  for (const s of SCHEDE) $(`screen-${s}`).classList.toggle("hidden", s !== nome);
+  for (const b of document.querySelectorAll("[data-tab]")) {
+    const attiva = b.dataset.tab === nome;
+    if (b.classList.contains("desk-nav-btn")) segna(b, attiva);
+    else {
+      b.classList.toggle("text-ink", attiva);
+      b.classList.toggle("font-bold", attiva);
+      b.classList.toggle("text-muted", !attiva);
+    }
+    b.removeAttribute("aria-pressed");
+    if (attiva) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   }
-  $("#avvisi").innerHTML = pezzi.join("");
+  scrollTo({ top: 0, behavior: "instant" });
+  if (!dati) return;
+  aggiorna();
+  if (nome === "linee") scorriTabella();
 }
 
-function disegnaInfo() {
-  $("#fonti").innerHTML = dati.linee.map((l) =>
-    `<li><a href="${pulito(l.fonte.url)}">${pulito(l.codice)}, orario ufficiale (PDF)</a></li>`).join("");
-  const breve = (d) => formattaData(d, { day: "2-digit", month: "2-digit", year: "numeric" });
-  $("#piede").innerHTML = `<p><strong>Orari verificati il ${breve(dati.verificato_il)}</strong>, in vigore dal ${breve(dati.valido_dal)} al ${breve(dati.valido_al)}.</p>
-    <p>Progetto indipendente. Attese e posizioni sono stime sugli orari programmati.</p>`;
+function chiudiModale() {
+  stato.modale = null;
+  $("detail-modal").classList.add("hidden");
 }
 
-/** Aggiorna tutto ciò che dipende dall'ora; il resto solo quando cambia il minuto. */
-function aggiorna({ tutto = false, scorri = false } = {}) {
-  const ora = adessoARoma(istante());
-  const minuto = `${ora.data} ${Math.floor(ora.minuti)}`;
-  disegnaPercorso(ora);
-  if (!tutto && minuto === ultimoMinuto) return;
-  ultimoMinuto = minuto;
-  if (ora.data !== ultimaData) {
-    // A inizio giornata la tabella torna sull'orario valido oggi.
-    ultimaData = ora.data;
-    stato.tipo = tipoGiorno(ora.data, dati.eccezioni) === "sabato" ? "sabato" : "feriale";
-    disegnaScelte();
-  }
-  disegnaTestata(ora);
-  disegnaAvvisi(ora);
-  disegnaProssima(ora);
-  disegnaTabella(ora, scorri);
+function vaiAllaTratta(linea, verso, fermata = null) {
+  Object.assign(stato, { linea, verso, evidenziata: fermata });
+  chiudiModale();
+  apriScheda("adesso");
 }
 
-function mostraScheda() {
-  const scelta = SCHEDE.find((s) => `#${s}` === location.hash) ?? "adesso";
-  for (const s of SCHEDE) {
-    $(`#${s}`).hidden = s !== scelta;
-    const link = $(`.schede a[href="#${s}"]`);
-    if (s === scelta) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  }
-  scrollTo(0, 0);
-  if (dati) aggiorna({ tutto: true, scorri: true });
-}
+const azioni = {
+  switchTab: apriScheda,
+  closeModal: chiudiModale,
+  selectMetroLine(v) { stato.linea = v; stato.evidenziata = null; aggiorna(); },
+  selectMetroDir(v) { stato.verso = v; aggiorna(); },
+  selectScheduleLine(v) { stato.lineaTab = v; aggiorna(); scorriTabella(); },
+  selectScheduleDir(v) { stato.versoTab = v; aggiorna(); scorriTabella(); },
+  selectScheduleType(v) { stato.tipoTab = v; aggiorna(); scorriTabella(); },
+  showCurrentLineInMetro() { vaiAllaTratta(stato.lineaTab, stato.versoTab); },
+  focusTripInMetro(id) { const c = corse.find((x) => x.id === id); vaiAllaTratta(c.linea, c.verso); },
+  focusStopInMetro(nome) {
+    // Se la tratta mostrata comprende già la fermata, resta su quella.
+    const adatte = corse.filter((c) => c.passaggi.some((p) => p.fermata === nome));
+    const c = adatte.find((x) => x.linea === stato.linea && x.verso === stato.verso) ?? adatte[0];
+    vaiAllaTratta(c.linea, c.verso, nome);
+  },
+  openStopModal(nome) { stato.modale = null; mostraFermata(nome); },
+  openTripTrackerModal(id) { stato.modale = id; mostraCorsa(id); },
+};
 
-document.addEventListener("click", (evento) => {
-  const b = evento.target.closest("[data-scelta] button");
-  if (!b) return;
-  const nome = b.parentElement.dataset.scelta;
-  stato[nome] = nome === "tipo" ? b.dataset.valore : Number(b.dataset.valore);
-  disegnaScelte();
-  aggiorna({ tutto: true, scorri: true });
+document.addEventListener("click", (e) => {
+  if (e.target.id === "detail-modal") return chiudiModale();
+  const el = e.target.closest("a, [data-azione]");
+  if (!el?.dataset.azione) return;
+  const { azione, valore } = el.dataset;
+  if (!dati && azione !== "switchTab") return;
+  (azioni[azione] ?? sim?.azioni[azione])?.(valore);
 });
-addEventListener("hashchange", mostraScheda);
+addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiModale(); });
 document.addEventListener("visibilitychange", () => { if (dati && !document.hidden) aggiorna(); });
-mostraScheda();
 
+apriScheda("adesso");
 try {
-  [dati, avvisi] = await Promise.all([caricaOrari(), caricaAvvisi()]);
+  const [orari, bacheca] = await Promise.all([caricaOrari(), caricaAvvisi()]);
+  dati = orari;
+  avvisi = bacheca;
+  preparaDati();
+  disegnaFisse();
   if (new URLSearchParams(location.search).get("debug") === "1") {
-    istante = attivaSimulatore($("#debug"), () => aggiorna({ tutto: true, scorri: true }));
+    sim = creaSimulatore({ aggiorna, vaiA: vaiAllaTratta });
   }
-  disegnaInfo();
-  aggiorna({ tutto: true, scorri: true });
-  setInterval(aggiorna, 1000);
+  aggiorna();
+  setInterval(aggiorna, 3000);
 } catch (errore) {
   console.error(errore);
   dati = null;
-  $("#avvisi").innerHTML = `<p class="avviso grave" role="alert"><strong>Orari non disponibili</strong>Non riesco a caricare gli orari. Controlla la connessione e ricarica la pagina, oppure consulta il <a href="${GESTORE}">sito del gestore</a>.</p>`;
-  for (const s of ["adesso", "linee"]) $(`#${s}`).replaceChildren();
+  avvisoGenerale("Orari non disponibili.", "Non riesco a caricare gli orari. Controlla la connessione e ricarica la pagina, oppure consulta il");
+  $("header-day-badge").textContent = "Non disponibile";
+  $("header-status-dot").className = "w-2 h-2 rounded-full bg-red-500";
+  $("screen-adesso").replaceChildren();
+  $("screen-linee").replaceChildren();
 }

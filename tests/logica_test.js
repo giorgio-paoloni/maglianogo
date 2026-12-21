@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { adessoARoma, aggiungiGiorni, pasqua, tipoGiorno } from "../js/calendario.js";
-import { corseDelGiorno, corseInCorso, inMinuti, posizione, prossimaCorsa } from "../js/corse.js";
+import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, statoBus } from "../js/corse.js";
 
 const dati = JSON.parse(Deno.readTextFileSync(new URL("../data/orari.json", import.meta.url)));
 const [andata, ritorno] = dati.linee[0].direzioni; // TU257
@@ -52,20 +52,24 @@ Deno.test("fuori dalla validità non propone corse", () => {
   assert.deepEqual(corseDelGiorno(dati, andata, "2027-02-01"), []);
 });
 
-Deno.test("corse in viaggio e posizione stimata", () => {
-  const sabato = andata.corse.sabato;
-  assert.deepEqual(corseInCorso(sabato, inMinuti("08:27")).map((c) => c[0]), ["08:20", "08:25"]);
-  assert.deepEqual(corseInCorso(sabato, inMinuti("08:40")), []);
-  const c = sabato[0]; // 05:50 05:51 05:52 05:59 06:05
-  assert.equal(posizione(c, inMinuti("05:49")), null);
-  assert.equal(posizione(c, inMinuti("05:50")), 0);
-  assert.equal(posizione(c, inMinuti("05:51") + 0.5), 1.5);
-  assert.equal(posizione(c, inMinuti("06:02")), 3.5);
-  assert.equal(posizione(c, inMinuti("06:05")), null);
+Deno.test("posizione stimata durante la corsa", () => {
+  const p = passaggi(andata, andata.corse.sabato[0]); // 05:50 05:51 05:52 05:59 06:05
+  const a = (ora, sec = 0) => statoBus(p, inMinuti(ora) + sec / 60);
+  assert.equal(a("05:49"), null);
+  assert.deepEqual([a("05:50").tratto, a("05:50").percTratto], [0, 0]);
+  assert.deepEqual([a("05:51", 30).tratto, a("05:51", 30).percTratto, a("05:51", 30).attesa], [1, 50, 1]);
+  assert.deepEqual([a("06:02").da.fermata, a("06:02").percTratto, a("06:02").percTotale], ["Frangelini", 50, 80]);
+  assert.equal(a("06:05"), null);
 });
 
-Deno.test("la posizione attraversa le fermate saltate", () => {
-  const corsa = dati.linee[1].direzioni[1].corse.feriale[1]; // salta il Cimitero, indice 4
+Deno.test("due corse ravvicinate del sabato risultano entrambe in viaggio", () => {
+  const vive = andata.corse.sabato.filter((c) => statoBus(passaggi(andata, c), inMinuti("08:27")));
+  assert.deepEqual(vive.map((c) => c[0]), ["08:20", "08:25"]);
+});
+
+Deno.test("le fermate saltate non entrano nella stima", () => {
+  const d = dati.linee[1].direzioni[1], corsa = d.corse.feriale[1]; // TU255, salta il Cimitero
   assert.equal(corsa[4], null);
-  assert.equal(posizione(corsa, inMinuti("15:12")), 4);
+  const s = statoBus(passaggi(d, corsa), inMinuti("15:12"));
+  assert.deepEqual([s.da.ora, s.a.ora, s.a.riga, s.percTratto], ["15:09", "15:15", 5, 50]);
 });

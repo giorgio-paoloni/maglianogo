@@ -2,8 +2,23 @@
   {
     "dal": "2026-12-22",
     "al": "2027-01-06",
+    "categoria": "Orari",
+    "importante": true,
+    "data": "24 dic 2026 – 6 gen 2027",
     "titolo": "Orari durante le feste",
     "testo": "Il 24, 28, 29, 30 e 31 dicembre e il 4 e 5 gennaio valgono gli orari del sabato. Nessuna corsa il 25, 26 e 27 dicembre e l'1, 3 e 6 gennaio.",
-    "fonte": "https://udr6.astralspa.it"
+    "link": "https://udr6.astralspa.it/",
+    "etichetta_link": "Verifica su udr6.astralspa.it"
+  },
+  {
+    "dal": "2026-12-16",
+    "al": "2027-01-31",
+    "categoria": "Orari",
+    "importante": false,
+    "data": "16 dic 2026",
+    "titolo": "Nuovi orari dal 16 dicembre",
+    "testo": "Dal 16/12/2026 sono cambiati gli orari di TU257, TU255 e TU256, con tabelle separate per feriale e sabato. Nessun servizio la domenica e nei festivi.",
+    "link": "https://www.tmobility.biz/servizi/trasporto-pubblico-locale/",
+    "etichetta_link": "Prospetti PDF T-Mobility"
   }
 ]

@@ -1,94 +1,523 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>MaglianoGO · Bus di Magliano Sabina</title>
-  <meta name="description" content="Il prossimo bus delle linee TU257, TU255 e TU256 di Magliano Sabina.">
-  <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./css/style.css">
-  <script type="module" src="./js/app.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#F6F6F4">
+    <title>MaglianoGO – Trasporti a Magliano Sabina</title>
+
+    <!-- Favicon SVG inline (nessuna dipendenza esterna in locale) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2318181B'/%3E%3Ctext x='50%25' y='55%25' text-anchor='middle' dominant-baseline='middle' font-size='34'%3E%F0%9F%9A%8C%3C/text%3E%3C/svg%3E">
+
+    <meta name="description" content="Il prossimo bus delle linee TU257, TU255 e TU256 di Magliano Sabina.">
+    <link rel="stylesheet" href="./css/style.css">
+    <script type="module" src="./js/app.js"></script>
 </head>
-<body>
-  <header class="testata">
-    <p class="marchio">Magliano<b>GO</b></p>
-    <nav class="schede" aria-label="Sezioni">
-      <a href="#adesso"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Adesso</a>
-      <a href="#linee"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg>Linee</a>
-      <a href="#biglietti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10"/></svg>Biglietti</a>
-      <a href="#info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>Info</a>
+<body class="min-h-screen flex flex-col">
+
+    <!-- =========================================================
+         HEADER FISSO (BRAND + NAVIGAZIONE + STATO GIORNO NON CLICCABILE)
+    ========================================================== -->
+    <header class="sticky top-0 z-30 bg-surface border-b border-hairline">
+        <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-active text-white flex items-center justify-center shrink-0 text-base select-none" aria-hidden="true">
+                    🚌
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-ink truncate">MaglianoGO</h1>
+                        <span class="hidden sm:inline-block text-[10px] font-semibold text-muted bg-canvas border border-hairline px-1.5 py-0.5 rounded">UdR 6 Tuscia</span>
+                    </div>
+                    <p class="text-[11px] text-muted truncate">Trasporto locale · Magliano Sabina</p>
+                </div>
+            </div>
+
+            <!-- Navigazione Desktop / Tablet -->
+            <nav class="hidden md:flex items-center gap-1 bg-canvas p-1 rounded-lg border border-hairline" aria-label="Navigazione principale">
+                <button type="button" data-azione="switchTab" data-valore="adesso" data-tab="adesso" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Adesso</button>
+                <button type="button" data-azione="switchTab" data-valore="linee" data-tab="linee" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Linee</button>
+                <button type="button" data-azione="switchTab" data-valore="biglietti" data-tab="biglietti" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Biglietti</button>
+                <button type="button" data-azione="switchTab" data-valore="info" data-tab="info" class="desk-nav-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition">
+                    <span>Info</span>
+                    <span id="desk-info-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500 text-white tabular leading-none">0</span>
+                </button>
+            </nav>
+
+            <!-- Indicatore Orario e Giorno (NON CLICCABILE) -->
+            <div id="header-status-pill" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-hairline bg-canvas text-xs font-semibold text-ink shrink-0 select-none" title="Orario e tipo di giorno corrente">
+                <span id="header-status-dot" class="w-2 h-2 rounded-full bg-live"></span>
+                <span id="header-clock-text" class="tabular font-bold">--:--</span>
+                <span class="text-zinc-300">|</span>
+                <span id="header-day-badge" class="text-[11px] font-semibold text-muted">Feriale</span>
+            </div>
+        </div>
+
+        <!-- =====================================================
+             BARRA SIMULATORE ORARIO (SOLO DEBUG, CON ?debug=1)
+        ====================================================== -->
+        <div id="sim-toolbar" class="hidden border-t border-amber-200 bg-amber-50/90">
+            <div class="max-w-7xl mx-auto px-4 py-2.5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-600 text-white">Simulatore</span>
+                        <span id="sim-clock-readout" class="text-xs font-bold tabular text-amber-950 bg-white border border-amber-200 px-2 py-0.5 rounded"></span>
+                        <button type="button" id="sim-play-btn" data-azione="toggleSimPlay" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-active text-white text-xs font-semibold hover:bg-zinc-800 transition">
+                            <span id="sim-play-label">Pausa</span>
+                        </button>
+                        <div class="inline-flex rounded-md border border-amber-300 bg-white p-0.5">
+                            <button type="button" data-azione="setSimSpeed" data-valore="1" data-speed="1" class="sim-speed-btn px-2 py-0.5 text-[11px] font-bold rounded transition">1x</button>
+                            <button type="button" data-azione="setSimSpeed" data-valore="5" data-speed="5" class="sim-speed-btn px-2 py-0.5 text-[11px] font-bold rounded transition">5x</button>
+                            <button type="button" data-azione="setSimSpeed" data-valore="15" data-speed="15" class="sim-speed-btn px-2 py-0.5 text-[11px] font-bold rounded transition">15x</button>
+                            <button type="button" data-azione="setSimSpeed" data-valore="60" data-speed="60" class="sim-speed-btn px-2 py-0.5 text-[11px] font-bold rounded transition">60x</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div class="inline-flex rounded-md border border-amber-300 bg-white p-0.5">
+                            <button type="button" data-azione="setSimDayType" data-valore="feriale" data-simday="feriale" class="sim-day-btn px-2 py-0.5 text-[11px] font-semibold rounded transition">Feriale</button>
+                            <button type="button" data-azione="setSimDayType" data-valore="sabato" data-simday="sabato" class="sim-day-btn px-2 py-0.5 text-[11px] font-semibold rounded transition">Sabato</button>
+                            <button type="button" data-azione="setSimDayType" data-valore="festivo" data-simday="festivo" class="sim-day-btn px-2 py-0.5 text-[11px] font-semibold rounded transition">Festivo</button>
+                        </div>
+                        <button type="button" data-azione="resetToRealTime" class="px-2.5 py-1 rounded-md border border-amber-300 bg-white hover:bg-amber-100 text-xs font-semibold text-amber-950 transition">
+                            Orario reale
+                        </button>
+                        <button type="button" data-azione="closeSimToolbar" class="px-2.5 py-1 rounded-md border border-amber-300 bg-white hover:bg-amber-100 text-xs font-semibold text-amber-950 transition">
+                            Chiudi
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Slider continuo -->
+                <div class="flex items-center gap-2.5">
+                    <span id="sim-inizio" class="text-[11px] font-semibold text-amber-900 tabular w-10"></span>
+                    <input id="sim-time-slider" type="range" min="345" max="1160" step="0.5" value="423.5" class="flex-1">
+                    <span class="text-[11px] font-semibold text-amber-900 tabular w-10 text-right" id="sim-fine"></span>
+                </div>
+
+                <!-- Scene rapide -->
+                <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <span class="text-[11px] font-semibold text-amber-900 shrink-0 mr-1">Scene rapide:</span>
+                    <span id="sim-scene" class="flex items-center gap-1.5"></span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         CONTENUTO PRINCIPALE
+    ========================================================== -->
+    <main class="flex-1 w-full max-w-7xl mx-auto pb-20 md:pb-10">
+
+        <div id="avviso-generale" class="hidden px-4 pt-4"></div>
+        <noscript><p class="p-4 text-sm">Per vedere gli orari serve JavaScript. In alternativa consulta i <a class="underline" href="https://www.tmobility.biz/servizi/trasporto-pubblico-locale/">PDF del gestore</a>.</p></noscript>
+
+        <!-- =====================================================
+             TAB 1: ADESSO (TRATTA LINEARE + BUS STIMATI + FERMATE)
+        ====================================================== -->
+        <section id="screen-adesso" class="px-4 pt-4 space-y-4">
+            <!-- Nota discreta stime indicative -->
+            <div class="bg-surface border border-hairline rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                <p class="leading-snug">
+                    <strong class="text-ink">Orari e posizioni indicative:</strong> tutte le posizioni dei bus e le attese sono <strong class="text-ink">stime teoriche</strong> basate sugli orari programmati (non tracciamento GPS in tempo reale). <span data-verifica></span>
+                </p>
+                <a href="https://udr6.astralspa.it/" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-ink underline shrink-0">
+                    Mappa ufficiale ASTRAL ↗
+                </a>
+            </div>
+
+            <!-- Griglia responsive interna (MAI sulla <section>, così hidden funziona sempre su desktop) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+                <!-- COLONNA SINISTRA: SCHEMA LINEARE STILE METRO -->
+                <div class="lg:col-span-7 space-y-3.5">
+                    <!-- Selettore Linee esplicito con capolinea e zone servite -->
+                    <div id="metro-line-selector" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <!-- Popolato dinamicamente -->
+                    </div>
+
+                    <!-- Scheda Tratta Lineare -->
+                    <div class="bg-surface border border-hairline rounded-2xl overflow-hidden">
+                        <!-- Intestazione Direzioni -->
+                        <div class="p-3.5 border-b border-hairline bg-canvas/60 space-y-2.5">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-surface border border-hairline rounded-xl p-1">
+                                <button type="button" id="metro-dir-andata" data-azione="selectMetroDir" data-valore="andata" class="py-2 px-3 rounded-lg text-xs font-semibold transition text-center"></button>
+                                <button type="button" id="metro-dir-ritorno" data-azione="selectMetroDir" data-valore="ritorno" class="py-2 px-3 rounded-lg text-xs font-semibold transition text-center"></button>
+                            </div>
+
+                            <!-- Riepilogo percorso direzione -->
+                            <p id="metro-route-summary" class="text-[11px] text-muted leading-snug"></p>
+
+                            <!-- Striscia stato corsa + badge stima -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-hairline/70">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span id="metro-status-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-300 shrink-0"></span>
+                                    <p id="metro-status-summary" class="text-xs font-semibold text-ink">Caricamento stato corsa...</p>
+                                </div>
+                                <span class="text-[10px] font-semibold text-muted bg-surface border border-hairline px-2 py-0.5 rounded shrink-0">
+                                    Stima teorica · Non GPS
+                                </span>
+                            </div>
+
+                            <!-- Barra avanzamento complessiva corsa (solo se in corsa) -->
+                            <div id="metro-overall-progress-wrap" class="hidden space-y-1 pt-0.5">
+                                <div class="flex items-center justify-between text-[11px] text-muted tabular">
+                                    <span>Avanzamento stimato della corsa</span>
+                                    <span id="metro-overall-progress-label" class="font-bold text-ink">0%</span>
+                                </div>
+                                <div class="w-full h-2 bg-zinc-200/80 rounded-full overflow-hidden">
+                                    <div id="metro-overall-progress-bar" class="h-full rounded-full transition-all duration-300" style="width:0%;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Corpo Tratta Verticale Continua -->
+                        <div id="metro-track-container" class="p-4 sm:p-5">
+                            <!-- Popolato dinamicamente -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- COLONNA DESTRA: CONTESTO GIORNO + BUS PREVISTI + ELENCO FERMATE -->
+                <div class="lg:col-span-5 space-y-5">
+                    <!-- Banner giorno (Sabato / Festivo / Eccezione Back-end) -->
+                    <div id="day-context-banner" class="hidden rounded-xl border p-3.5 text-xs leading-relaxed"></div>
+
+                    <!-- Sezione: Bus previsti ora -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-muted flex items-center gap-2">
+                                <span>Bus previsti ora</span>
+                                <span class="text-[10px] font-semibold normal-case tracking-normal text-muted bg-surface border border-hairline px-1.5 py-0.5 rounded">
+                                    Stima teorica
+                                </span>
+                            </h2>
+                            <span id="active-bus-count" class="text-xs font-semibold tabular text-muted">0 previsti</span>
+                        </div>
+                        <div id="active-buses-container" class="space-y-2.5"></div>
+                    </div>
+
+                    <!-- Sezione: Tutte le fermate e partenze indicative -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-muted">Fermate e partenze indicative</h2>
+                            <span id="stops-count-label" class="text-[11px] text-muted tabular"></span>
+                        </div>
+                        <div id="stops-list-container" class="space-y-2.5"></div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- =====================================================
+             TAB 2: LINEE (ORARI COMPLETI)
+        ====================================================== -->
+        <section id="screen-linee" class="hidden max-w-5xl mx-auto px-4 pt-4 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                    <h2 class="text-lg font-bold tracking-tight text-ink">Orari indicativi per linea</h2>
+                    <p id="sched-period-subtitle" class="text-xs text-muted"></p>
+                </div>
+                <button type="button" data-azione="showCurrentLineInMetro" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-hairline bg-surface hover:bg-zinc-100 text-xs font-semibold text-ink transition shrink-0">
+                    Vedi questa linea su Adesso
+                </button>
+            </div>
+
+            <!-- Selettore Linee esplicito -->
+            <div id="sched-line-selector" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+
+            <!-- Toggle Direzione -->
+            <div class="bg-surface border border-hairline rounded-xl p-1 grid grid-cols-1 sm:grid-cols-2 gap-1">
+                <button type="button" id="sched-dir-andata" data-azione="selectScheduleDir" data-valore="andata" class="py-2 px-3 text-xs font-semibold rounded-lg transition text-center"></button>
+                <button type="button" id="sched-dir-ritorno" data-azione="selectScheduleDir" data-valore="ritorno" class="py-2 px-3 text-xs font-semibold rounded-lg transition text-center"></button>
+            </div>
+
+            <!-- Tipo di giorno: nei PDF il sabato ha una tabella separata -->
+            <div class="bg-surface border border-hairline rounded-xl p-1 grid grid-cols-2 gap-1">
+                <button type="button" id="sched-tipo-feriale" data-azione="selectScheduleType" data-valore="feriale" class="py-2 px-3 text-xs font-semibold rounded-lg transition text-center">Feriale</button>
+                <button type="button" id="sched-tipo-sabato" data-azione="selectScheduleType" data-valore="sabato" class="py-2 px-3 text-xs font-semibold rounded-lg transition text-center">Sabato</button>
+            </div>
+
+            <!-- Percorso direzione selezionata -->
+            <p id="sched-route-summary" class="text-xs text-muted px-1"></p>
+
+            <!-- Tabella Oraria con intestazione autoesplicativa -->
+            <div class="bg-surface border border-hairline rounded-xl overflow-hidden">
+                <div class="px-4 py-3 border-b border-hairline flex flex-wrap items-center justify-between gap-2 bg-canvas/60">
+                    <span id="sched-table-subtitle" class="text-xs font-bold text-ink"></span>
+                    <span id="sched-next-pill" class="text-[11px] font-semibold px-2.5 py-1 rounded-md border border-hairline bg-surface text-ink tabular"></span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full border-collapse text-xs tabular">
+                        <thead id="sched-thead"></thead>
+                        <tbody id="sched-tbody" class="divide-y divide-hairline"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Nota Sabato / Festivi / Orari indicativi -->
+            <div class="bg-surface border border-hairline rounded-xl p-4 text-xs text-muted leading-relaxed space-y-1">
+                <p><strong class="text-ink">Nota sugli orari:</strong> gli orari in tabella derivano dai prospetti ufficiali T-Mobility e sono da intendersi come <strong class="text-ink">riferimento indicativo</strong> (non tengono conto di ritardi o soppressioni in tempo reale). In alcuni giorni feriali delle vacanze vale l'orario del sabato: l'app ne tiene conto. Sono riportate le fermate dei PDF; quelle intermedie e le variazioni dell'ultimo minuto sono su <a href="https://udr6.astralspa.it/" target="_blank" rel="noopener noreferrer" class="text-ink font-semibold underline">udr6.astralspa.it</a>. Nessun servizio domenica e festivi.</p>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             TAB 3: BIGLIETTI (ESSENZIALE: PREZZI, ACQUISTO, AGEVOLAZIONI)
+        ====================================================== -->
+        <section id="screen-biglietti" class="hidden max-w-5xl mx-auto px-4 pt-4 space-y-5">
+            <div>
+                <h2 class="text-lg font-bold tracking-tight text-ink">Biglietti, Abbonamenti e Agevolazioni</h2>
+                <p class="text-xs text-muted">Sistema tariffario indicativo Metrebus Plus UDR valido nell'UdR 6 – Tuscia. Tariffe verificate il 22/12/2026.</p>
+            </div>
+
+            <!-- 1. Titoli di viaggio e prezzi -->
+            <div class="space-y-3">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-muted">1. Titoli di viaggio e prezzi indicativi</h3>
+
+                <!-- Biglietti singoli -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    <div class="bg-surface border border-hairline rounded-xl p-4 flex flex-col justify-between gap-2">
+                        <div>
+                            <p class="text-sm font-bold text-ink">Biglietto Semplice 100</p>
+                            <p class="text-xs text-muted mt-1 leading-relaxed">Valido 100 minuti su 1 operatore UdR (oppure 1 corsa Cotral fino a 10 km).</p>
+                        </div>
+                        <p class="text-lg font-extrabold tabular text-ink pt-2 border-t border-hairline">1,10 €</p>
+                    </div>
+                    <div class="bg-surface border border-hairline rounded-xl p-4 flex flex-col justify-between gap-2">
+                        <div>
+                            <p class="text-sm font-bold text-ink">Biglietto a bordo</p>
+                            <p class="text-xs text-muted mt-1 leading-relaxed">Acquistato sul bus. Valido 100 minuti su 1 operatore UdR.</p>
+                        </div>
+                        <p class="text-lg font-extrabold tabular text-tu256 pt-2 border-t border-hairline">2,00 €</p>
+                    </div>
+                    <div class="bg-surface border border-hairline rounded-xl p-4 flex flex-col justify-between gap-2">
+                        <div>
+                            <p class="text-sm font-bold text-ink">Integrato UDR-Cotral</p>
+                            <p class="text-xs text-muted mt-1 leading-relaxed">Rete 10/100: valido 100 minuti su 1 operatore UdR + 1 corsa Cotral fino a 10 km.</p>
+                        </div>
+                        <p class="text-lg font-extrabold tabular text-ink pt-2 border-t border-hairline">2,10 €</p>
+                    </div>
+                </div>
+
+                <!-- Abbonamenti Metrebus Plus -->
+                <div class="bg-surface border border-hairline rounded-xl overflow-hidden">
+                    <div class="px-4 py-2.5 border-b border-hairline bg-canvas/60">
+                        <p class="text-xs font-bold text-ink">Abbonamenti Metrebus Plus (validi su tutta l'UdR 6)</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-xs tabular">
+                            <thead>
+                                <tr class="bg-canvas/40 text-muted border-b border-hairline">
+                                    <th class="py-2.5 px-4 text-left font-bold text-ink">Abbonamento</th>
+                                    <th class="py-2.5 px-4 text-right font-bold text-ink">Standard</th>
+                                    <th class="py-2.5 px-4 text-right font-bold text-ink">Con Metrebus Lazio</th>
+                                    <th class="py-2.5 px-4 text-left font-bold text-ink">Validità</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-hairline">
+                                <tr>
+                                    <td class="py-3 px-4 font-bold text-ink">Mensile</td>
+                                    <td class="py-3 px-4 text-right font-bold text-ink">30,00 €</td>
+                                    <td class="py-3 px-4 text-right font-bold text-emerald-700">26,00 €</td>
+                                    <td class="py-3 px-4 text-muted">1 mese solare</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 px-4 font-bold text-ink">Annuale</td>
+                                    <td class="py-3 px-4 text-right font-bold text-ink">210,00 €</td>
+                                    <td class="py-3 px-4 text-right font-bold text-emerald-700">180,00 €</td>
+                                    <td class="py-3 px-4 text-muted">365 giorni dall'acquisto</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-3 px-4 font-bold text-ink">Annuale Studenti</td>
+                                    <td class="py-3 px-4 text-right font-bold text-ink">175,00 €</td>
+                                    <td class="py-3 px-4 text-right font-bold text-emerald-700">150,00 €</td>
+                                    <td class="py-3 px-4 text-muted">10 mesi (set–giu)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Come si comprano & 3. Agevolazioni (2 colonne su desktop) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="bg-surface border border-hairline rounded-xl p-4 space-y-2.5">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted">2. Come si comprano</h3>
+                    <ul class="text-xs text-muted space-y-2 leading-relaxed list-disc pl-4">
+                        <li><strong class="text-ink">Biglietti singoli:</strong> sul sito Cotral, alla voce "Acquista biglietti", e nelle rivendite autorizzate.</li>
+                        <li><strong class="text-ink">Sul bus:</strong> 2,00 €.</li>
+                        <li><strong class="text-ink">Abbonamenti Metrebus Plus:</strong> previa registrazione sull'<a href="https://www.cotralspa.it/" target="_blank" rel="noopener noreferrer" class="text-ink font-semibold underline">e-commerce Cotral ↗</a>; utilizzabili da wallet digitale su smartphone oppure caricati sulla <strong class="text-ink">tessera sanitaria</strong>.</li>
+                        <li><strong class="text-ink">Tariffa ridotta con Metrebus Lazio:</strong> si attiva caricando sull'e-commerce Cotral la foto dello scontrino di ricarica o dell'abbonamento in corso.</li>
+                    </ul>
+                    <div class="pt-2 flex flex-wrap gap-2">
+                        <a href="https://www.cotralspa.it/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-active text-white text-xs font-semibold hover:bg-zinc-800 transition">E-commerce Cotral ↗</a>
+                        <a href="https://udr.astralspa.it/abbonamenti/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg border border-hairline bg-canvas hover:bg-zinc-200/70 text-ink text-xs font-semibold transition">Tariffe ASTRAL ↗</a>
+                    </div>
+                </div>
+
+                <div class="bg-surface border border-hairline rounded-xl p-4 space-y-2.5">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted">3. Agevolazioni e gratuità</h3>
+                    <ul class="text-xs text-muted space-y-2 leading-relaxed list-disc pl-4">
+                        <li><strong class="text-ink">Over 70 residenti nel Lazio:</strong> gratuiti sulle linee UdR se già titolari del titolo gratuito Metrebus Lazio, convalidando la <strong class="text-ink">tessera sanitaria</strong>.</li>
+                        <li><strong class="text-ink">Studenti under 26 con Metrebus Lazio Studenti:</strong> gratuità sulle linee UdR compilando il <a href="https://ecommerce.cotralspa.it/cotral_richiesta_udr/" target="_blank" rel="noopener noreferrer" class="text-ink font-semibold underline">modulo Cotral ↗</a>. Vale per l'anno scolastico 2026/2027 e su una sola UdR.</li>
+                        <li><strong class="text-ink">Altri sconti:</strong> requisiti e scadenze delle agevolazioni ISEE vanno verificati sul portale della Regione Lazio.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================
+             TAB 4: INFO (STATO DATI + BACHECA + CONTATTI + DISCLAIMER)
+        ====================================================== -->
+        <section id="screen-info" class="hidden max-w-5xl mx-auto px-4 pt-4 space-y-5">
+
+            <!-- 1. STATO DATI E FONTI -->
+            <div class="bg-surface border border-hairline rounded-2xl p-4 space-y-3.5">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-canvas border border-hairline text-muted">Orari ufficiali</span>
+                            <span id="data-updated-badge" class="text-[11px] font-semibold tabular px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800"></span>
+                        </div>
+                        <h2 class="text-base font-bold text-ink">Stato dati e aggiornamenti</h2>
+                        <p id="data-source-note" class="text-xs text-muted leading-relaxed"></p>
+                    </div>
+                </div>
+
+                <!-- PDF usati come fonte -->
+                <div id="fonti-list" class="flex flex-wrap items-center gap-2 pt-2 border-t border-hairline"></div>
+            </div>
+
+            <!-- 2. BACHECA AVVISI & COMUNICAZIONI -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted">Bacheca avvisi e variazioni</h3>
+                    <span id="notices-count-label" class="text-xs font-semibold text-muted tabular">0 avvisi</span>
+                </div>
+                <div id="notices-board" class="space-y-2.5"></div>
+            </div>
+
+            <!-- 4. CONTATTI DIRETTI -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="bg-surface border border-hairline rounded-xl p-4 flex flex-col justify-between gap-3">
+                    <div class="space-y-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-muted">Gestore Operativo</span>
+                        <h3 class="text-sm font-bold text-ink">T-Mobility S.r.l.</h3>
+                        <p class="text-xs text-muted">UdR 6 – Tuscia per conto di ASTRAL S.p.A.</p>
+                        <p class="text-xs text-muted">Strada Tuscanese 71/B, Viterbo</p>
+                    </div>
+                    <a href="tel:+390761342048" class="inline-flex items-center justify-center w-full py-2.5 px-3 rounded-lg bg-active text-white text-xs font-semibold hover:bg-zinc-800 transition tabular">
+                        Chiama 0761 342048
+                    </a>
+                </div>
+
+                <div class="bg-surface border border-hairline rounded-xl p-4 flex flex-col justify-between gap-3">
+                    <div class="space-y-1">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-muted">Ente Comunale</span>
+                        <h3 class="text-sm font-bold text-ink">Comune di Magliano Sabina</h3>
+                                                <p class="text-xs text-muted">Piazza Giuseppe Garibaldi 4, Magliano Sabina</p>
+                    </div>
+                    <a href="tel:0744910336" class="inline-flex items-center justify-center w-full py-2.5 px-3 rounded-lg border border-hairline bg-canvas hover:bg-zinc-200/70 text-ink text-xs font-semibold transition tabular">
+                        Chiama 0744 910336
+                    </a>
+                </div>
+            </div>
+
+            <!-- 5. PORTALI UFFICIALI -->
+            <div class="bg-surface border border-hairline rounded-xl divide-y divide-hairline overflow-hidden">
+                <a href="https://udr6.astralspa.it/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 hover:bg-canvas transition">
+                    <div>
+                        <p class="text-xs font-bold text-ink">Portale ASTRAL UdR 6 (Orari ufficiali &amp; Mappa live)</p>
+                        <p class="text-[11px] text-muted mt-0.5">https://udr6.astralspa.it/</p>
+                    </div>
+                    <span class="text-xs font-semibold text-muted">↗</span>
+                </a>
+                <a href="https://udr.astralspa.it/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 hover:bg-canvas transition">
+                    <div>
+                        <p class="text-xs font-bold text-ink">Portale Generale UdR ASTRAL (Aggiornamenti &amp; Reclami)</p>
+                        <p class="text-[11px] text-muted mt-0.5">https://udr.astralspa.it/</p>
+                    </div>
+                    <span class="text-xs font-semibold text-muted">↗</span>
+                </a>
+                <a href="https://www.tmobility.biz/servizi/trasporto-pubblico-locale/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 hover:bg-canvas transition">
+                    <div>
+                        <p class="text-xs font-bold text-ink">T-Mobility S.r.l. (Prospetti PDF Orari)</p>
+                        <p class="text-[11px] text-muted mt-0.5">https://www.tmobility.biz/servizi/trasporto-pubblico-locale/</p>
+                    </div>
+                    <span class="text-xs font-semibold text-muted">↗</span>
+                </a>
+                <a href="https://www.cotralspa.it/" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-4 hover:bg-canvas transition">
+                    <div>
+                        <p class="text-xs font-bold text-ink">Cotral S.p.A. (E-commerce Metrebus Plus)</p>
+                        <p class="text-[11px] text-muted mt-0.5">https://www.cotralspa.it/</p>
+                    </div>
+                    <span class="text-xs font-semibold text-muted">↗</span>
+                </a>
+            </div>
+
+            <!-- 6. TRASPARENZA & DISCLAIMER -->
+            <div class="bg-surface border border-hairline rounded-xl p-4 space-y-2 text-xs text-muted leading-relaxed">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-ink">Trasparenza e disclaimer</h3>
+                <p>
+                    <strong class="text-ink">MaglianoGO</strong> è uno strumento indipendente ad uso informativo personale, <strong class="text-ink">non affiliato</strong> al Comune di Magliano Sabina, ad ASTRAL S.p.A., a T-Mobility S.r.l. o a Trenitalia S.p.A.
+                </p>
+                <p>
+                    Tutti gli orari, le posizioni dei bus lungo la tratta e i tempi di attesa sono <strong class="text-ink">stime indicative</strong> ricavate da orari pubblici programmati e <strong class="text-ink">non rappresentano tracciamento GPS in tempo reale</strong>. Per ritardi, deviazioni o soppressioni fare sempre riferimento ai canali ufficiali.
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =========================================================
+         BOTTOM NAVIGATION MOBILE
+    ========================================================== -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface border-t border-hairline safe-bottom" aria-label="Navigazione mobile">
+        <div class="grid grid-cols-4 h-14">
+            <button type="button" data-azione="switchTab" data-valore="adesso" data-tab="adesso" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8m-8 4h8m-5 8l-3 3m8-3l3 3M5 17h14a2 2 0 002-2V7a4 4 0 00-4-4H7a4 4 0 00-4 4v8a2 2 0 002 2z" />
+                </svg>
+                <span class="text-[10px] font-semibold">Adesso</span>
+            </button>
+            <button type="button" data-azione="switchTab" data-valore="linee" data-tab="linee" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span class="text-[10px] font-semibold">Linee</span>
+            </button>
+            <button type="button" data-azione="switchTab" data-valore="biglietti" data-tab="biglietti" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+                </svg>
+                <span class="text-[10px] font-semibold">Biglietti</span>
+            </button>
+            <button type="button" data-azione="switchTab" data-valore="info" data-tab="info" class="mob-nav-btn relative flex flex-col items-center justify-center gap-0.5 transition">
+                <span id="mob-info-dot" class="hidden absolute top-2 right-[30%] w-2 h-2 rounded-full bg-amber-500"></span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span class="text-[10px] font-semibold">Info</span>
+            </button>
+        </div>
     </nav>
-    <p class="orologio"><strong id="ora">--:--</strong><span id="giorno"></span></p>
-  </header>
 
-  <main>
-    <div id="avvisi"></div>
-    <noscript><p class="avviso grave">Per vedere gli orari serve JavaScript. In alternativa consulta i <a href="https://www.tmobility.biz/servizi/trasporto-pubblico-locale/">PDF del gestore</a>.</p></noscript>
+    <!-- =========================================================
+         MODALE RIUTILIZZABILE (DETTAGLIO FERMATA O DETTAGLIO CORSA)
+    ========================================================== -->
+    <div id="detail-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-0 sm:p-4">
+        <div class="bg-surface w-full sm:max-w-md max-h-[85vh] rounded-t-2xl sm:rounded-2xl border border-hairline flex flex-col overflow-hidden shadow-xl">
+            <div class="px-4 py-3.5 border-b border-hairline flex items-center justify-between gap-2">
+                <div id="modal-header" class="min-w-0"></div>
+                <button type="button" data-azione="closeModal" class="w-8 h-8 rounded-lg border border-hairline bg-canvas hover:bg-zinc-200 flex items-center justify-center text-ink shrink-0 text-lg leading-none" aria-label="Chiudi">
+                    &times;
+                </button>
+            </div>
+            <div id="modal-body" class="p-4 overflow-y-auto space-y-3"></div>
+        </div>
+    </div>
 
-    <section id="adesso" class="scheda">
-      <h1 class="nascosto">Prossimo bus</h1>
-      <div class="linee" data-scelta="linea" role="group" aria-label="Linea"></div>
-      <div class="scelta" data-scelta="direzione" role="group" aria-label="Direzione"></div>
-      <div class="colonne">
-        <div id="prossima" class="prossima"></div>
-        <div id="percorso" class="percorso"></div>
-      </div>
-    </section>
-
-    <section id="linee" class="scheda" hidden>
-      <h1>Orari completi</h1>
-      <div class="linee" data-scelta="linea" role="group" aria-label="Linea"></div>
-      <div class="filtri">
-        <div class="scelta" data-scelta="direzione" role="group" aria-label="Direzione"></div>
-        <div class="scelta" data-scelta="tipo" role="group" aria-label="Tipo di giorno"></div>
-      </div>
-      <p id="nota-tabella" class="nota"></p>
-      <div id="tabella" class="tabella" tabindex="0" role="region" aria-label="Tabella degli orari"></div>
-      <p class="nota">Il trattino indica che la corsa non effettua quella fermata. Sono riportate le fermate dei PDF del gestore; quelle intermedie sono sul <a href="https://udr6.astralspa.it">portale ASTRAL</a>.</p>
-    </section>
-
-    <section id="biglietti" class="scheda testo" hidden>
-      <h1>Biglietti</h1>
-      <h2>Corsa singola</h2>
-      <dl class="tariffe">
-        <div><dt>Biglietto 100 minuti<small>Su un operatore dell'Unità di Rete per 100 minuti, oppure una corsa Cotral fino a 10 km</small></dt><dd>1,10 €</dd></div>
-        <div><dt>Biglietto a bordo<small>Valido 100 minuti su un operatore dell'Unità di Rete</small></dt><dd>2,00 €</dd></div>
-        <div><dt>Integrato con Cotral<small>100 minuti sull'Unità di Rete più una corsa Cotral fino a 10 km</small></dt><dd>2,10 €</dd></div>
-      </dl>
-      <h2>Abbonamenti Metrebus Plus</h2>
-      <dl class="tariffe">
-        <div><dt>Mensile<small>Un mese solare</small></dt><dd>30,00 €<small>26,00 € con Metrebus Lazio</small></dd></div>
-        <div><dt>Annuale<small>365 giorni dall'acquisto</small></dt><dd>210,00 €<small>180,00 € con Metrebus Lazio</small></dd></div>
-        <div><dt>Annuale studenti<small>10 mesi, da settembre a giugno</small></dt><dd>175,00 €<small>150,00 € con Metrebus Lazio</small></dd></div>
-      </dl>
-      <p>Ogni abbonamento vale per una sola Unità di Rete.</p>
-      <h2>Come si comprano</h2>
-      <p>Gli abbonamenti si acquistano online: serve registrarsi all'e-commerce di Cotral. L'abbonamento resta nel wallet digitale oppure si carica sulla tessera sanitaria. Per il prezzo ridotto bisogna inviare la foto dell'abbonamento Metrebus Lazio e attendere la conferma via email.</p>
-      <h2>Agevolazioni</h2>
-      <p>La Regione Lazio prevede la gratuità per i residenti con più di 70 anni e per gli under 26 con Metrebus Lazio Studenti. Verifica requisiti e modalità prima di viaggiare.</p>
-      <p><a href="https://udr.astralspa.it/abbonamenti/">Tariffe ufficiali ASTRAL</a></p>
-      <p class="nota">Tariffe verificate il 22/12/2026.</p>
-    </section>
-
-    <section id="info" class="scheda testo" hidden>
-      <h1>Info</h1>
-      <p>MaglianoGO è un progetto indipendente, <strong>non affiliato</strong> al Comune di Magliano Sabina, ad ASTRAL o a T-Mobility.</p>
-      <p>Posizioni e attese sono stime calcolate sugli orari programmati: ritardi e corse soppresse non sono visibili qui.</p>
-      <h2>Fonti degli orari</h2>
-      <ul id="fonti"></ul>
-      <h2>Link ufficiali</h2>
-      <ul>
-        <li><a href="https://udr6.astralspa.it">Mappa e percorsi ASTRAL</a>, con le posizioni dei bus</li>
-        <li><a href="https://www.tmobility.biz/servizi/trasporto-pubblico-locale/">Pagina del gestore T-Mobility</a></li>
-        <li><a href="https://iechub.rfi.it/ArriviPartenze/ArrivalsDepartures/Monitor?placeId=1120&amp;arrivals=False">Tabellone treni RFI</a>, stazione Civita Castellana-Magliano</li>
-      </ul>
-      <h2>Contatti del gestore</h2>
-      <p>T-Mobility, Strada Tuscanese 71/B, Viterbo<br>Telefono <a href="tel:+390761342048">0761 342048</a></p>
-    </section>
-  </main>
-
-  <footer id="piede"></footer>
-  <form id="debug" class="debug" hidden></form>
 </body>
 </html>

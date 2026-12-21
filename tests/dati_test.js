@@ -76,7 +76,7 @@ Deno.test("date e fonti sono presenti e i PDF non sono cambiati", async () => {
 });
 
 Deno.test("nel codice non ci sono orari", () => {
-  for (const f of ["../index.html", ...["app", "calendario", "corse", "dati", "simulatore"].map((n) => `../js/${n}.js`)]) {
+  for (const f of ["../index.html", ...["app", "calendario", "corse", "componenti", "dati", "simulatore"].map((n) => `../js/${n}.js`)]) {
     assert.doesNotMatch(leggi(f), /\b\d{1,2}:[0-5]\d\b(?!Z)/, f);
   }
 });

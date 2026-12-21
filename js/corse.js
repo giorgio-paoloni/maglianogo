@@ -6,16 +6,11 @@ export function inMinuti(orario) {
 }
 
 export const partenza = (corsa) => inMinuti(corsa[0]);
-export const arrivo = (corsa) => inMinuti(corsa.at(-1));
 
 /** Corse di una direzione in una data: nessuna nei festivi o fuori dalla validità. */
 export function corseDelGiorno(dati, direzione, data) {
   if (!inVigore(dati, data)) return [];
   return direzione.corse[tipoGiorno(data, dati.eccezioni)] ?? [];
-}
-
-export function corseInCorso(corse, minuti) {
-  return corse.filter((c) => partenza(c) <= minuti && minuti < arrivo(c));
 }
 
 /** Prima partenza da adesso in poi, anche nei giorni successivi; null se l'orario scade prima. */
@@ -31,14 +26,21 @@ export function prossimaCorsa(dati, direzione, { data, minuti }) {
   return null;
 }
 
-/**
- * Posizione stimata, in "fermate" dal capolinea: 1.5 è a metà fra la seconda e
- * la terza. Null se il bus non è in viaggio. Le fermate saltate non contano.
- */
-export function posizione(corsa, minuti) {
-  if (minuti < partenza(corsa) || minuti >= arrivo(corsa)) return null;
-  const passaggi = corsa.flatMap((o, i) => (o ? [{ i, t: inMinuti(o) }] : []));
-  const k = passaggi.findIndex((p) => p.t > minuti);
-  const a = passaggi[k - 1], b = passaggi[k];
-  return a.i + ((minuti - a.t) / (b.t - a.t)) * (b.i - a.i);
+/** Corsa come elenco di passaggi: le fermate saltate non compaiono, `riga` è la posizione in tabella. */
+export function passaggi(direzione, corsa) {
+  return corsa.flatMap((ora, riga) => (ora ? [{ riga, fermata: direzione.fermate[riga], ora, min: inMinuti(ora) }] : []));
+}
+
+/** Stima di dove si trova il bus in base ai soli orari; null se la corsa non è in viaggio. */
+export function statoBus(passaggi, minuti) {
+  const inizio = passaggi[0].min, fine = passaggi.at(-1).min;
+  if (minuti < inizio || minuti >= fine) return null;
+  const tratto = passaggi.findIndex((p) => p.min > minuti) - 1;
+  const da = passaggi[tratto], a = passaggi[tratto + 1];
+  return {
+    tratto, da, a,
+    percTratto: ((minuti - da.min) / (a.min - da.min)) * 100,
+    percTotale: Math.round(((minuti - inizio) / (fine - inizio)) * 100),
+    attesa: Math.ceil(a.min - minuti),
+  };
 }
