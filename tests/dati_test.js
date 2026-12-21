@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { inMinuti } from "../js/corse.js";
+
+const leggi = (p) => Deno.readTextFileSync(new URL(p, import.meta.url));
+const dati = JSON.parse(leggi("../data/orari.json"));
+const trova = (codice) => dati.linee.find((l) => l.codice === codice);
+
+// Corse giornaliere sul portale ASTRAL (22/12/2026)
+const ATTESE = { TU257: [17, 19], TU255: [4, 6], TU256: [4, 5] };
+
+for (const [codice, [feriale, sabato]] of Object.entries(ATTESE)) {
+  Deno.test(`${codice}: ${feriale} corse feriali e ${sabato} al sabato`, () => {
+    const conta = (g) => trova(codice).direzioni.reduce((n, d) => n + d.corse[g].length, 0);
+    assert.deepEqual([conta("feriale"), conta("sabato")], [feriale, sabato]);
+  });
+}
+
+Deno.test("in ogni corsa gli orari sono crescenti e uno per fermata", () => {
+  for (const l of dati.linee) for (const d of l.direzioni) for (const [g, corse] of Object.entries(d.corse)) {
+    for (const c of corse) {
+      const dove = `${l.codice} ${d.id} ${g} ${c[0]}`;
+      assert.equal(c.length, d.fermate.length, dove);
+      assert.ok(c[0] && c.at(-1), `${dove}: capolinea senza orario`);
+      const orari = c.filter((o) => o !== null);
+      orari.forEach((o) => assert.match(o, /^([01]\d|2[0-3]):[0-5]\d$/, dove));
+      orari.slice(1).forEach((o, i) => assert.ok(inMinuti(o) > inMinuti(orari[i]), `${dove}: ${orari[i]} → ${o}`));
+    }
+  }
+});
+
+Deno.test("le corse sono ordinate per partenza", () => {
+  for (const l of dati.linee) for (const d of l.direzioni) for (const corse of Object.values(d.corse)) {
+    const p = corse.map((c) => c[0]);
+    assert.deepEqual(p, [...p].sort());
+  }
+});
+
+Deno.test("TU257 coincide con la trascrizione indipendente del brief", () => {
+  const [andata, ritorno] = trova("TU257").direzioni;
+  const brief = [
+    [andata, [0, 1, 2, 9, 15], "05:50 06:25 07:00 08:20 13:15 15:25 17:25 18:25", "05:50 06:25 07:00 08:20 08:25 12:00 15:25 17:25 18:25"],
+    [ritorno, [0, 5, 13, 14, 15], "06:10 06:40 13:00 13:55 14:56 15:55 16:55 17:56 18:56", "06:10 06:40 08:55 12:35 13:55 14:56 15:55 16:55 17:56 18:56"],
+  ];
+  for (const [d, scarti, feriale, sabato] of brief) {
+    assert.equal(d.corse.feriale.map((c) => c[0]).join(" "), feriale);
+    assert.equal(d.corse.sabato.map((c) => c[0]).join(" "), sabato);
+    for (const c of [...d.corse.feriale, ...d.corse.sabato]) {
+      assert.deepEqual(c.map((o) => inMinuti(o) - inMinuti(c[0])), scarti);
+    }
+  }
+});
+
+Deno.test("TU255 coincide con la trascrizione indipendente del brief", () => {
+  const [andata, ritorno] = trova("TU255").direzioni;
+  const righe = (d, g) => d.fermate.map((f, i) => [f, ...d.corse[g].map((c) => c[i] ?? "–")].join(" "));
+  assert.deepEqual(righe(ritorno, "sabato"), [
+    "Borghetto Stazione FS 07:15 13:30 14:40", "Chiorano 07:32 13:47 14:57", "Ospedale 07:43 13:58 15:08",
+    "Madonna Grande 07:44 13:59 15:09", "Cimitero 07:54 – –", "Madonna Grande 08:00 14:05 15:15"]);
+  assert.deepEqual(ritorno.corse.feriale, [ritorno.corse.sabato[0], ritorno.corse.sabato[2]]);
+  assert.deepEqual(righe(andata, "sabato"), [
+    "Madonna Grande 12:55 14:10 15:15", "Ospedale 12:56 14:11 15:16", "Berardelli 13:01 14:16 15:21",
+    "Chiorano 13:08 14:23 15:28", "Casa Cantoniera 13:15 14:30 15:35", "Borghetto Stazione FS 13:25 14:40 15:45"]);
+  assert.deepEqual(righe(andata, "feriale"), [
+    "Madonna Grande 14:10 15:25", "Ospedale 14:11 15:26", "Berardelli 14:16 15:31",
+    "Chiorano 14:23 15:38", "Casa Cantoniera 14:30 15:45", "Borghetto Stazione FS 14:40 15:55"]);
+});
+
+Deno.test("date e fonti sono presenti e i PDF non sono cambiati", async () => {
+  for (const c of ["valido_dal", "valido_al", "verificato_il"]) assert.match(dati[c], /^\d{4}-\d\d-\d\d$/);
+  assert.ok(dati.valido_dal < dati.valido_al);
+  for (const l of dati.linee) {
+    const pdf = Deno.readFileSync(new URL(`../${l.fonte.file}`, import.meta.url));
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", pdf));
+    assert.equal([...hash].map((b) => b.toString(16).padStart(2, "0")).join(""), l.fonte.sha256);
+  }
+});
+
+Deno.test("nel codice non ci sono orari", () => {
+  for (const f of ["../index.html", ...["app", "calendario", "corse", "dati", "simulatore"].map((n) => `../js/${n}.js`)]) {
+    assert.doesNotMatch(leggi(f), /\b\d{1,2}:[0-5]\d\b(?!Z)/, f);
+  }
+});
