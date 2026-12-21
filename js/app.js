@@ -14,6 +14,7 @@ let dati, avvisi;
 let istante = () => new Date();
 const stato = { linea: 0, direzione: 0, tipo: null };
 let ultimoMinuto = null;
+let ultimaData = null;
 
 const linea = () => dati.linee[stato.linea];
 const direzione = () => linea().direzioni[stato.direzione];
@@ -70,6 +71,9 @@ function disegnaProssima(ora) {
   const d = direzione();
   const p = prossimaCorsa(dati, d, ora);
   const zoneLinea = `<p class="dati-linea">${pulito(d.da)} → ${pulito(d.a)}</p>`;
+  // Chi aspetta più avanti deve sapere che un bus partito prima può ancora passare.
+  const inViaggio = corseInCorso(corseDelGiorno(dati, d, ora.data), ora.minuti).filter((c) => partenza(c) < Math.floor(ora.minuti))
+    .map((c) => `<p class="in-viaggio">Già in viaggio: bus delle ${c[0]}, al capolinea alle ${c.at(-1)}</p>`).join("");
   if (!p) {
     $("#prossima").innerHTML = `<p class="messaggio">Nessuna partenza da mostrare</p>
       <p>L'orario salvato non copre i prossimi giorni. Controlla sul <a href="${GESTORE}">sito del gestore</a>.</p>${zoneLinea}`;
@@ -81,8 +85,8 @@ function disegnaProssima(ora) {
   const altre = corseDelGiorno(dati, d, p.data).filter((c) => partenza(c) > partenza(p.corsa)).map((c) => c[0]);
   const senzaCorse = tipoGiorno(ora.data, dati.eccezioni) === "festivo";
   const premessa = oggi ? "Prossima partenza"
-    : senzaCorse ? "Oggi nessuna corsa. Si riparte" : "Per oggi le corse sono finite. Si riparte";
-  $("#prossima").innerHTML = `<p>${premessa}</p>
+    : senzaCorse ? "Oggi nessuna corsa. Si riparte" : "Oggi nessun'altra partenza. Si riparte";
+  $("#prossima").innerHTML = `${inViaggio}<p>${premessa}</p>
     <p class="orario">${p.corsa[0]}</p>
     <p class="attesa">${testo}</p>
     ${zoneLinea}
@@ -188,6 +192,12 @@ function aggiorna({ tutto = false, scorri = false } = {}) {
   disegnaPercorso(ora);
   if (!tutto && minuto === ultimoMinuto) return;
   ultimoMinuto = minuto;
+  if (ora.data !== ultimaData) {
+    // A inizio giornata la tabella torna sull'orario valido oggi.
+    ultimaData = ora.data;
+    stato.tipo = tipoGiorno(ora.data, dati.eccezioni) === "sabato" ? "sabato" : "feriale";
+    disegnaScelte();
+  }
   disegnaTestata(ora);
   disegnaAvvisi(ora);
   disegnaProssima(ora);
@@ -223,9 +233,6 @@ try {
   if (new URLSearchParams(location.search).get("debug") === "1") {
     istante = attivaSimulatore($("#debug"), () => aggiorna({ tutto: true, scorri: true }));
   }
-  const oggi = tipoGiorno(adessoARoma(istante()).data, dati.eccezioni);
-  stato.tipo = oggi === "sabato" ? "sabato" : "feriale";
-  disegnaScelte();
   disegnaInfo();
   aggiorna({ tutto: true, scorri: true });
   setInterval(aggiorna, 1000);
