@@ -168,7 +168,7 @@ function disegnaAvvisi(ora) {
   const pezzi = avvisi.filter((a) => a.dal <= ora.data && ora.data <= a.al)
     .map((a) => `<p class="avviso"><strong>${pulito(a.titolo)}</strong>${pulito(a.testo)}</p>`);
   if (ora.data > dati.valido_al) {
-    pezzi.unshift(`<p class="avviso grave" role="alert"><strong>Orario scaduto</strong>Questi orari valevano fino al ${formattaData(dati.valido_al)}. Controlla quelli nuovi sul <a href="${GESTORE}">sito del gestore</a>.</p>`);
+    pezzi.unshift(`<p class="avviso grave" role="alert"><strong>Orario scaduto</strong>Questi orari valevano fino al ${formattaData(dati.valido_al, { day: "numeric", month: "long", year: "numeric" })}. Controlla quelli nuovi sul <a href="${GESTORE}">sito del gestore</a>.</p>`);
   }
   $("#avvisi").innerHTML = pezzi.join("");
 }
@@ -176,7 +176,9 @@ function disegnaAvvisi(ora) {
 function disegnaInfo() {
   $("#fonti").innerHTML = dati.linee.map((l) =>
     `<li><a href="${pulito(l.fonte.url)}">${pulito(l.codice)}, orario ufficiale (PDF)</a></li>`).join("");
-  $("#piede").innerHTML = `<p>Progetto indipendente. Attese e posizioni sono stime sugli orari programmati.</p>`;
+  const breve = (d) => formattaData(d, { day: "2-digit", month: "2-digit", year: "numeric" });
+  $("#piede").innerHTML = `<p><strong>Orari verificati il ${breve(dati.verificato_il)}</strong>, in vigore dal ${breve(dati.valido_dal)} al ${breve(dati.valido_al)}.</p>
+    <p>Progetto indipendente. Attese e posizioni sono stime sugli orari programmati.</p>`;
 }
 
 /** Aggiorna tutto ciò che dipende dall'ora; il resto solo quando cambia il minuto. */
