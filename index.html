@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MaglianoGO · Bus di Magliano Sabina</title>
+  <meta name="description" content="Il prossimo bus delle linee TU257, TU255 e TU256 di Magliano Sabina.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <header class="testata">
+    <p class="marchio">Magliano<b>GO</b></p>
+    <nav class="schede" aria-label="Sezioni">
+      <a href="#adesso"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Adesso</a>
+      <a href="#linee"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg>Linee</a>
+      <a href="#biglietti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10"/></svg>Biglietti</a>
+      <a href="#info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg>Info</a>
+    </nav>
+    <p class="orologio"><strong id="ora">--:--</strong><span id="giorno"></span></p>
+  </header>
+
+  <main>
+    <div id="avvisi"></div>
+    <noscript><p class="avviso grave">Per vedere gli orari serve JavaScript. In alternativa consulta i <a href="https://www.tmobility.biz/servizi/trasporto-pubblico-locale/">PDF del gestore</a>.</p></noscript>
+
+    <section id="adesso" class="scheda">
+      <h1 class="nascosto">Prossimo bus</h1>
+      <div class="linee" data-scelta="linea" role="group" aria-label="Linea"></div>
+      <div class="scelta" data-scelta="direzione" role="group" aria-label="Direzione"></div>
+      <div class="colonne">
+        <div id="prossima" class="prossima"></div>
+        <div id="percorso" class="percorso"></div>
+      </div>
+    </section>
+
+    <section id="linee" class="scheda" hidden>
+      <h1>Orari completi</h1>
+      <div class="linee" data-scelta="linea" role="group" aria-label="Linea"></div>
+      <div class="filtri">
+        <div class="scelta" data-scelta="direzione" role="group" aria-label="Direzione"></div>
+        <div class="scelta" data-scelta="tipo" role="group" aria-label="Tipo di giorno"></div>
+      </div>
+      <p id="nota-tabella" class="nota"></p>
+      <div id="tabella" class="tabella" tabindex="0" role="region" aria-label="Tabella degli orari"></div>
+      <p class="nota">Il trattino indica che la corsa non effettua quella fermata. Sono riportate le fermate dei PDF del gestore; quelle intermedie sono sul <a href="https://udr6.astralspa.it">portale ASTRAL</a>.</p>
+    </section>
+
+    <section id="biglietti" class="scheda testo" hidden>
+      <h1>Biglietti</h1>
+      <h2>Corsa singola</h2>
+      <dl class="tariffe">
+        <div><dt>Biglietto 100 minuti<small>Su un operatore dell'Unità di Rete per 100 minuti, oppure una corsa Cotral fino a 10 km</small></dt><dd>1,10 €</dd></div>
+        <div><dt>Biglietto a bordo<small>Valido 100 minuti su un operatore dell'Unità di Rete</small></dt><dd>2,00 €</dd></div>
+        <div><dt>Integrato con Cotral<small>100 minuti sull'Unità di Rete più una corsa Cotral fino a 10 km</small></dt><dd>2,10 €</dd></div>
+      </dl>
+      <h2>Abbonamenti Metrebus Plus</h2>
+      <dl class="tariffe">
+        <div><dt>Mensile<small>Un mese solare</small></dt><dd>30,00 €<small>26,00 € con Metrebus Lazio</small></dd></div>
+        <div><dt>Annuale<small>365 giorni dall'acquisto</small></dt><dd>210,00 €<small>180,00 € con Metrebus Lazio</small></dd></div>
+        <div><dt>Annuale studenti<small>10 mesi, da settembre a giugno</small></dt><dd>175,00 €<small>150,00 € con Metrebus Lazio</small></dd></div>
+      </dl>
+      <p>Ogni abbonamento vale per una sola Unità di Rete.</p>
+      <h2>Come si comprano</h2>
+      <p>Gli abbonamenti si acquistano online: serve registrarsi all'e-commerce di Cotral. L'abbonamento resta nel wallet digitale oppure si carica sulla tessera sanitaria. Per il prezzo ridotto bisogna inviare la foto dell'abbonamento Metrebus Lazio e attendere la conferma via email.</p>
+      <h2>Agevolazioni</h2>
+      <p>La Regione Lazio prevede la gratuità per i residenti con più di 70 anni e per gli under 26 con Metrebus Lazio Studenti. Verifica requisiti e modalità prima di viaggiare.</p>
+      <p><a href="https://udr.astralspa.it/abbonamenti/">Tariffe ufficiali ASTRAL</a></p>
+      <p class="nota">Tariffe verificate il 22/12/2026.</p>
+    </section>
+
+    <section id="info" class="scheda testo" hidden>
+      <h1>Info</h1>
+      <p>MaglianoGO è un progetto indipendente, <strong>non affiliato</strong> al Comune di Magliano Sabina, ad ASTRAL o a T-Mobility.</p>
+      <p>Posizioni e attese sono stime calcolate sugli orari programmati: ritardi e corse soppresse non sono visibili qui.</p>
+      <h2>Fonti degli orari</h2>
+      <ul id="fonti"></ul>
+      <h2>Link ufficiali</h2>
+      <ul>
+        <li><a href="https://udr6.astralspa.it">Mappa e percorsi ASTRAL</a>, con le posizioni dei bus</li>
+        <li><a href="https://www.tmobility.biz/servizi/trasporto-pubblico-locale/">Pagina del gestore T-Mobility</a></li>
+        <li><a href="https://iechub.rfi.it/ArriviPartenze/ArrivalsDepartures/Monitor?placeId=1120&amp;arrivals=False">Tabellone treni RFI</a>, stazione Civita Castellana-Magliano</li>
+      </ul>
+      <h2>Contatti del gestore</h2>
+      <p>T-Mobility, Strada Tuscanese 71/B, Viterbo<br>Telefono <a href="tel:+390761342048">0761 342048</a></p>
+    </section>
+  </main>
+
+  <footer id="piede"></footer>
+  <form id="debug" class="debug" hidden></form>
+</body>
+</html>

@@ -1,0 +1,173 @@
+:root {
+  --fondo: #f3f5f4;
+  --carta: #fff;
+  --testo: #17201d;
+  --tenue: #5b6864;
+  --bordo: #d8dfdc;
+  --linea: #3f45b8;
+  --linea-chiara: #dfe1f6;
+  --avviso: #fff1cf;
+  --avviso-testo: #5b3d00;
+  --grave: #b3261e;
+}
+[data-linea="TU255"] { --linea: #a8480f; --linea-chiara: #f7e2d6; }
+[data-linea="TU256"] { --linea: #0b6f63; --linea-chiara: #d3ece8; }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #121715;
+    --carta: #1c2320;
+    --testo: #edf2f0;
+    --tenue: #a3b0ab;
+    --bordo: #36403c;
+    --linea: #5a61d6;
+    --linea-chiara: #343a63;
+    --avviso: #46360f;
+    --avviso-testo: #ffe6ab;
+  }
+  [data-linea="TU255"] { --linea: #bb5a1f; --linea-chiara: #523522; }
+  [data-linea="TU256"] { --linea: #14806f; --linea-chiara: #204740; }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--testo);
+  font: 1rem/1.5 system-ui, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+a { color: inherit; text-underline-offset: .15em; }
+:focus-visible { outline: 3px solid var(--linea); outline-offset: 2px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0 0 1rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+.nascosto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.nota, footer { color: var(--tenue); font-size: .875rem; }
+
+/* Testata e navigazione */
+.testata {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  max-width: 70rem; margin: auto; padding: .75rem 1rem;
+}
+.testata p { margin: 0; }
+.marchio { font-size: 1.25rem; font-weight: 500; }
+.orologio { text-align: right; line-height: 1.2; }
+.orologio strong { display: block; font-size: 1.25rem; }
+.orologio span { font-size: .8125rem; color: var(--tenue); }
+.schede {
+  position: fixed; inset: auto 0 0; z-index: 5; display: flex;
+  background: var(--carta); border-top: 1px solid var(--bordo);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.schede a {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: .125rem;
+  padding: .5rem 0; font-size: .8125rem; text-decoration: none; color: var(--tenue);
+}
+.schede a[aria-current] { color: var(--testo); font-weight: 650; }
+.schede svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.schede a[aria-current] svg { stroke-width: 2.4; }
+
+main { max-width: 70rem; margin: auto; padding: 0 1rem; }
+footer { max-width: 70rem; margin: 1.5rem auto 0; padding: 0 1rem; }
+footer p { margin: .25rem 0; }
+
+.avviso { background: var(--avviso); color: var(--avviso-testo); border-radius: .625rem; padding: .75rem 1rem; margin: 0 0 1rem; font-size: .9375rem; }
+.avviso strong { display: block; }
+.avviso.grave { background: var(--grave); color: #fff; }
+
+/* Scelte */
+.linee { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
+button {
+  font: inherit; color: inherit; background: var(--carta); cursor: pointer;
+  border: 1px solid var(--bordo); border-radius: .625rem; padding: .625rem .75rem; min-height: 2.75rem;
+}
+button:hover { border-color: var(--linea); }
+.linee button { text-align: left; display: flex; flex-direction: column; line-height: 1.3; }
+.linee strong { font-size: 1.125rem; }
+.linee span { font-size: .8125rem; color: var(--tenue); }
+.linee .zone { display: none; }
+.linee button[aria-pressed="true"] { background: var(--linea); border-color: var(--linea); color: #fff; }
+.linee button[aria-pressed="true"] span { color: #fff; }
+.scelta { display: flex; margin-bottom: 1rem; }
+.scelta button { flex: 1; border-radius: 0; margin-left: -1px; font-size: .9375rem; line-height: 1.25; }
+.scelta button:first-child { border-radius: .625rem 0 0 .625rem; margin-left: 0; }
+.scelta button:last-child { border-radius: 0 .625rem .625rem 0; }
+.scelta button[aria-pressed="true"] { background: var(--linea-chiara); border-color: var(--linea); font-weight: 650; position: relative; }
+
+/* Prossima partenza */
+.prossima { background: var(--linea); color: #fff; border-radius: 1rem; padding: 1.25rem; }
+.prossima p { margin: 0; }
+.prossima .orario { font-size: 4rem; font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
+.prossima .attesa { font-size: 1.25rem; font-weight: 600; }
+.prossima .messaggio { font-size: 1.375rem; font-weight: 650; line-height: 1.3; }
+.prossima .poi { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid rgb(255 255 255 / .35); }
+.dati-linea { margin: .75rem 0 0; }
+
+/* Percorso: barra continua, le fermate stanno a passo fisso */
+.percorso { --passo: 3rem; margin-top: 1.5rem; }
+.percorso h2 { margin: 0 0 .5rem; }
+.binario { position: relative; }
+.barra {
+  position: absolute; left: .75rem; width: .875rem; border-radius: 1rem;
+  top: calc(var(--passo) / 2 - .4375rem); bottom: calc(var(--passo) / 2 - .4375rem);
+  background: color-mix(in srgb, var(--linea) 28%, var(--fondo));
+}
+.riempimento { width: 100%; border-radius: inherit; background: var(--linea); }
+.bus {
+  position: absolute; left: 1.1875rem; transform: translate(-50%, -50%); z-index: 2;
+  width: 2.375rem; height: 2.375rem; display: grid; place-items: center; font-size: 1.25rem;
+  background: var(--carta); border: 3px solid var(--linea); border-radius: 50%;
+}
+.fermate { list-style: none; margin: 0; padding: 0; }
+.fermate li { height: var(--passo); display: flex; align-items: center; gap: .75rem; padding-left: 3rem; position: relative; line-height: 1.2; }
+.fermate li::before {
+  content: ""; position: absolute; left: .9375rem; width: .5rem; height: .5rem; border-radius: 50%; background: #fff; z-index: 1;
+}
+.fermate li:first-child, .fermate li:last-child { font-weight: 650; }
+.fermate time, .fermate .salta { margin-left: auto; }
+.fermate .passata { color: var(--tenue); }
+.fermate small { display: block; font-weight: 400; }
+
+/* Tabella */
+.filtri { display: grid; gap: 0 1rem; }
+.tabella { overflow-x: auto; background: var(--carta); border: 1px solid var(--bordo); border-radius: .625rem; position: relative; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; }
+th, td { padding: .5rem .75rem; text-align: center; white-space: nowrap; border-bottom: 1px solid var(--bordo); }
+tbody tr:last-child > * { border-bottom: 0; }
+th:first-child { position: sticky; left: 0; background: var(--carta); text-align: left; font-weight: 500; white-space: normal; min-width: 8.5rem; max-width: 13rem; border-right: 1px solid var(--bordo); z-index: 1; }
+thead th { font-size: .75rem; height: 2.25rem; }
+td.passata { color: var(--tenue); opacity: .75; }
+td.in-corso, th.in-corso { background: var(--linea-chiara); font-weight: 650; }
+td.prossima-corsa { font-weight: 700; }
+.etichetta { background: var(--linea); color: #fff; border-radius: 1rem; padding: .125rem .5rem; }
+.prossima-corsa .etichetta { background: transparent; color: var(--testo); box-shadow: inset 0 0 0 1.5px var(--linea); }
+
+/* Testi */
+.testo { max-width: 42rem; }
+.testo li { margin: .375rem 0; }
+.tariffe { margin: 0; }
+.tariffe div { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid var(--bordo); }
+.tariffe dt { font-weight: 600; }
+.tariffe dd { margin: 0; text-align: right; font-weight: 700; white-space: nowrap; }
+.tariffe small { display: block; font-weight: 400; color: var(--tenue); font-size: .875rem; }
+
+.debug { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; max-width: 70rem; margin: 1rem auto; padding: .75rem 1rem; border: 2px dashed var(--bordo); }
+.debug input { font: inherit; padding: .5rem; }
+
+@media (min-width: 48rem) {
+  body { padding-bottom: 2rem; }
+  .testata { padding-block: 1.25rem; }
+  .schede { position: static; background: none; border: 0; padding: 0; gap: .25rem; }
+  .schede a { flex: none; flex-direction: row; gap: .5rem; padding: .5rem .875rem; border-radius: .625rem; font-size: 1rem; }
+  .schede a:hover { background: var(--carta); }
+  .schede a[aria-current] { background: var(--carta); }
+  .schede svg { width: 1.25rem; }
+  .linee .zone { display: block; }
+  .filtri { grid-template-columns: 2fr 1fr; }
+  .colonne { display: grid; grid-template-columns: 24rem 1fr; gap: 3rem; align-items: start; }
+  .prossima { position: sticky; top: 1rem; }
+  .percorso { margin-top: 0; }
+}
