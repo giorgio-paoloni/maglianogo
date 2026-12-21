@@ -1,0 +1,69 @@
+name: Controllo orari
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # ogni mattina; ora UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: controllo-orari
+
+jobs:
+  controlla:
+    # Windows perché il suo Git include lo stesso pdftotext (Xpdf) usato in locale.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+
+      - name: Verifica che l'estrazione dia gli orari già approvati
+        run: |
+          python strumenti/estrai_orari.py
+          git diff --exit-code data/orari.json
+
+      - name: Controlla i PDF del gestore
+        id: fonti
+        run: python strumenti/controlla_fonti.py "$RUNNER_TEMP/riepilogo.md"
+
+      - name: Prepara la modifica da approvare
+        if: steps.fonti.outputs.cambiato == 'true'
+        env:
+          RAMO: ${{ steps.fonti.outputs.ramo }}
+        run: |
+          if [ -n "$(gh pr list --head "$RAMO" --state all --json number --jq '.[].number')" ]; then
+            echo "Questo aggiornamento è già stato proposto."
+            exit 0
+          fi
+          {
+            echo; echo "## Test automatici"; echo; echo '```'
+            NO_COLOR=1 deno test --allow-read tests/ 2>&1 | grep -E '\.\.\. |passed' || true
+            echo '```'
+          } >> "$RUNNER_TEMP/riepilogo.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$RAMO"
+          git add -A fonti data
+          git commit -m "Nuovi orari dal gestore, da verificare"
+          git push --force origin "$RAMO"
+          gh pr create --base main --head "$RAMO" --title "Nuovi orari dal gestore, da verificare" --body-file "$RUNNER_TEMP/riepilogo.md"
+
+      - name: Avvisa se gli orari stanno per scadere
+        if: steps.fonti.outputs.scadenza != ''
+        env:
+          TITOLO: Orari in scadenza il ${{ steps.fonti.outputs.scadenza }}
+        run: |
+          if [ -z "$(gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -Fx "$TITOLO")" ]; then
+            gh issue create --title "$TITOLO" --body "Il gestore non ha pubblicato nuovi PDF. Controlla su https://udr6.astralspa.it se gli orari proseguono: in quel caso aggiorna valido_al, verificato_il ed eccezioni in data/orari.json. Dopo la scadenza l'app smette di proporre corse."
+          fi

@@ -1,8 +1,10 @@
-"""Estrae gli orari dai PDF ufficiali in fonti/ e scrive data/orari.json.
+"""Estrae gli orari dai PDF ufficiali in fonti/ e aggiorna data/orari.json.
 
 Uso, dalla cartella del progetto:  python strumenti/estrai_orari.py
-Richiede pdftotext nel PATH. Se una riga non è riconosciuta si ferma: non
-completa né corregge mai un orario. Le fermate con "-" diventano null.
+Richiede pdftotext (Xpdf, incluso in Git per Windows) nel PATH. Se una riga non
+è riconosciuta si ferma: non completa né corregge mai un orario. Le fermate con
+"-" diventano null. Scadenza, eccezioni e data di verifica non stanno nei PDF:
+si modificano a mano in data/orari.json e qui vengono conservate.
 """
 import hashlib
 import json
@@ -12,18 +14,7 @@ import sys
 from pathlib import Path
 
 RADICE = Path(__file__).resolve().parent.parent
-URL = "https://www.tmobility.biz/wp-content/uploads/2026/11/"
-
-# Dati che non stanno nei PDF: da aggiornare a mano a ogni verifica.
-VERIFICATO_IL = "2026-12-22"
-VALIDO_AL = "2027-01-31"
-# Giorni dal lunedì al venerdì in cui il portale ASTRAL prevede le corse del sabato.
-ECCEZIONI = [
-    {"data": data, "tipo": "sabato", "motivo": "Vacanze di Natale"}
-    for data in ("2026-12-24", "2026-12-28", "2026-12-29", "2026-12-30",
-                 "2026-12-31", "2027-01-04", "2027-01-05")
-]
-LINEE = [("TU257", "Linea FS"), ("TU255", "Linea A"), ("TU256", "Linea B")]
+ORARI = RADICE / "data" / "orari.json"
 
 ORA = r"(?:\d{1,2}:\d{2}|[-–])"
 RIGA = re.compile(rf"^(.+?)((?:\s+{ORA})+)$")
@@ -43,8 +34,8 @@ def ora(testo):
     return f"{int(h):02d}:{m}"
 
 
-def estrai(codice, nome):
-    pdf = RADICE / "fonti" / f"{codice}-3.pdf"
+def estrai(codice, nome, pdf, url):
+    """Legge un PDF e restituisce (inizio validità, linea)."""
     testo = subprocess.run(
         ["pdftotext", "-raw", "-enc", "UTF-8", str(pdf), "-"],
         check=True, capture_output=True,
@@ -83,35 +74,38 @@ def estrai(codice, nome):
     return valido_dal.pop(), {
         "codice": codice,
         "nome": nome,
-        "fonte": {"file": f"fonti/{pdf.name}", "url": URL + pdf.name,
+        "fonte": {"file": f"fonti/{pdf.name}", "url": url,
                   "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()},
         "direzioni": [direzioni["verso-borghetto"], direzioni["verso-magliano"]],
     }
 
 
-def main():
-    estratte = [estrai(*linea) for linea in LINEE]
+def componi(attuali, estratte):
+    """Orari nuovi con i campi compilati a mano presi da quelli attuali."""
     date = {d for d, _ in estratte}
     if len(date) != 1:
-        errore(f"date di validità diverse: {date}")
-    dati = {
-        "valido_dal": date.pop(),
-        "valido_al": VALIDO_AL,
-        "valido_al_fonte": "Portale ASTRAL; i PDF non indicano una scadenza",
-        "verificato_il": VERIFICATO_IL,
-        "gestore": "T-Mobility",
-        "calendario_fonte": "https://udr6.astralspa.it",
-        "eccezioni": ECCEZIONI,
-        "linee": [linea for _, linea in estratte],
-    }
+        errore(f"date di validità diverse: {sorted(date)}")
+    return {**attuali, "valido_dal": date.pop(), "linee": [linea for _, linea in estratte]}
+
+
+def scrivi(dati):
     testo = json.dumps(dati, ensure_ascii=False, indent=2)
     # Una corsa per riga, così le differenze in git si leggono.
     testo = re.sub(r'\[\s+((?:(?:"\d\d:\d\d"|null),?\s+)+)\]',
                    lambda m: "[" + " ".join(m[1].split()) + "]", testo)
-    (RADICE / "data" / "orari.json").write_text(testo + "\n", encoding="utf-8", newline="\n")
+    ORARI.write_text(testo + "\n", encoding="utf-8", newline="\n")
+
+
+def main():
+    attuali = json.loads(ORARI.read_text(encoding="utf-8"))
+    dati = componi(attuali, [
+        estrai(l["codice"], l["nome"], RADICE / l["fonte"]["file"], l["fonte"]["url"])
+        for l in attuali["linee"]])
+    scrivi(dati)
     for linea in dati["linee"]:
         print(linea["codice"], {g: sum(len(d["corse"][g]) for d in linea["direzioni"])
                                 for g in ("feriale", "sabato")})
 
 
-main()
+if __name__ == "__main__":
+    main()

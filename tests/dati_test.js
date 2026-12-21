@@ -5,11 +5,16 @@ const leggi = (p) => Deno.readTextFileSync(new URL(p, import.meta.url));
 const dati = JSON.parse(leggi("../data/orari.json"));
 const trova = (codice) => dati.linee.find((l) => l.codice === codice);
 
+// Le trascrizioni qui sotto valgono solo per i PDF da cui sono state fatte:
+// con un PDF nuovo questi test vengono saltati finché non li si aggiorna.
+const diProva = JSON.parse(leggi("./orari_di_prova.json"));
+const ignore = (codice) => trova(codice).fonte.sha256 !== diProva.linee.find((l) => l.codice === codice).fonte.sha256;
+
 // Corse giornaliere sul portale ASTRAL (22/12/2026)
 const ATTESE = { TU257: [17, 19], TU255: [4, 6], TU256: [4, 5] };
 
 for (const [codice, [feriale, sabato]] of Object.entries(ATTESE)) {
-  Deno.test(`${codice}: ${feriale} corse feriali e ${sabato} al sabato`, () => {
+  Deno.test({ name: `${codice}: ${feriale} corse feriali e ${sabato} al sabato`, ignore: ignore(codice) }, () => {
     const conta = (g) => trova(codice).direzioni.reduce((n, d) => n + d.corse[g].length, 0);
     assert.deepEqual([conta("feriale"), conta("sabato")], [feriale, sabato]);
   });
@@ -35,7 +40,7 @@ Deno.test("le corse sono ordinate per partenza", () => {
   }
 });
 
-Deno.test("TU257 coincide con la trascrizione indipendente del brief", () => {
+Deno.test({ name: "TU257 coincide con la trascrizione indipendente del brief", ignore: ignore("TU257") }, () => {
   const [andata, ritorno] = trova("TU257").direzioni;
   const brief = [
     [andata, [0, 1, 2, 9, 15], "05:50 06:25 07:00 08:20 13:15 15:25 17:25 18:25", "05:50 06:25 07:00 08:20 08:25 12:00 15:25 17:25 18:25"],
@@ -50,7 +55,7 @@ Deno.test("TU257 coincide con la trascrizione indipendente del brief", () => {
   }
 });
 
-Deno.test("TU255 coincide con la trascrizione indipendente del brief", () => {
+Deno.test({ name: "TU255 coincide con la trascrizione indipendente del brief", ignore: ignore("TU255") }, () => {
   const [andata, ritorno] = trova("TU255").direzioni;
   const righe = (d, g) => d.fermate.map((f, i) => [f, ...d.corse[g].map((c) => c[i] ?? "–")].join(" "));
   assert.deepEqual(righe(ritorno, "sabato"), [
@@ -65,8 +70,18 @@ Deno.test("TU255 coincide con la trascrizione indipendente del brief", () => {
     "Chiorano 14:23 15:38", "Casa Cantoniera 14:30 15:45", "Borghetto Stazione FS 14:40 15:55"]);
 });
 
+Deno.test("ci sono le tre linee, con corse feriali e del sabato nelle due direzioni", () => {
+  assert.deepEqual(dati.linee.map((l) => l.codice), ["TU257", "TU255", "TU256"]);
+  for (const l of dati.linee) {
+    assert.deepEqual(l.direzioni.map((d) => d.id), ["verso-borghetto", "verso-magliano"]);
+    for (const d of l.direzioni) for (const g of ["feriale", "sabato"]) assert.ok(d.corse[g].length, `${l.codice} ${d.id} ${g}`);
+  }
+});
+
 Deno.test("date e fonti sono presenti e i PDF non sono cambiati", async () => {
-  for (const c of ["valido_dal", "valido_al", "verificato_il"]) assert.match(dati[c], /^\d{4}-\d\d-\d\d$/);
+  for (const c of ["valido_dal", "valido_al", "verificato_il"]) {
+    assert.match(dati[c] ?? "", /^\d{4}-\d\d-\d\d$/, `${c} in data/orari.json va compilato dopo la verifica`);
+  }
   assert.ok(dati.valido_dal < dati.valido_al);
   for (const l of dati.linee) {
     const pdf = Deno.readFileSync(new URL(`../${l.fonte.file}`, import.meta.url));

@@ -1,0 +1,262 @@
+{
+  "valido_dal": "2026-12-16",
+  "valido_al": "2027-01-31",
+  "valido_al_fonte": "Portale ASTRAL; i PDF non indicano una scadenza",
+  "verificato_il": "2026-12-22",
+  "gestore": "T-Mobility",
+  "calendario_fonte": "https://udr6.astralspa.it",
+  "eccezioni": [
+    {
+      "data": "2026-12-24",
+      "tipo": "sabato",
+      "motivo": "Vacanze di Natale"
+    },
+    {
+      "data": "2026-12-28",
+      "tipo": "sabato",
+      "motivo": "Vacanze di Natale"
+    },
+    {
+      "data": "2026-12-29",
+      "tipo": "sabato",
+      "motivo": "Vacanze di Natale"
+    },
+    {
+      "data": "2026-12-30",
+      "tipo": "sabato",
+      "motivo": "Vacanze di Natale"
+    },
+    {
+      "data": "2026-12-31",
+      "tipo": "sabato",
+      "motivo": "Vacanze di Natale"
+    },
+    {
+      "data": "2027-01-04",
+      "tipo": "sabato",
+      "motivo": "Vacanze di Natale"
+    },
+    {
+      "data": "2027-01-05",
+      "tipo": "sabato",
+      "motivo": "Vacanze di Natale"
+    }
+  ],
+  "linee": [
+    {
+      "codice": "TU257",
+      "nome": "Linea FS",
+      "fonte": {
+        "file": "fonti/TU257-3.pdf",
+        "url": "https://www.tmobility.biz/wp-content/uploads/2026/11/TU257-3.pdf",
+        "sha256": "63bc9b9beae1b6d09fa98d6a374977657e44ff1d8ca61a76f5e4bed0a6ba48da"
+      },
+      "direzioni": [
+        {
+          "id": "verso-borghetto",
+          "da": "Madonna Grande",
+          "a": "Borghetto Stazione FS",
+          "fermate": [
+            "Madonna Grande",
+            "Ospedale",
+            "Madonna Grande",
+            "Frangelini",
+            "Borghetto Stazione FS"
+          ],
+          "corse": {
+            "feriale": [
+              ["05:50", "05:51", "05:52", "05:59", "06:05"],
+              ["06:25", "06:26", "06:27", "06:34", "06:40"],
+              ["07:00", "07:01", "07:02", "07:09", "07:15"],
+              ["08:20", "08:21", "08:22", "08:29", "08:35"],
+              ["13:15", "13:16", "13:17", "13:24", "13:30"],
+              ["15:25", "15:26", "15:27", "15:34", "15:40"],
+              ["17:25", "17:26", "17:27", "17:34", "17:40"],
+              ["18:25", "18:26", "18:27", "18:34", "18:40"]
+            ],
+            "sabato": [
+              ["05:50", "05:51", "05:52", "05:59", "06:05"],
+              ["06:25", "06:26", "06:27", "06:34", "06:40"],
+              ["07:00", "07:01", "07:02", "07:09", "07:15"],
+              ["08:20", "08:21", "08:22", "08:29", "08:35"],
+              ["08:25", "08:26", "08:27", "08:34", "08:40"],
+              ["12:00", "12:01", "12:02", "12:09", "12:15"],
+              ["15:25", "15:26", "15:27", "15:34", "15:40"],
+              ["17:25", "17:26", "17:27", "17:34", "17:40"],
+              ["18:25", "18:26", "18:27", "18:34", "18:40"]
+            ]
+          }
+        },
+        {
+          "id": "verso-magliano",
+          "da": "Borghetto Stazione FS",
+          "a": "Madonna Grande",
+          "fermate": [
+            "Borghetto Stazione FS",
+            "Frangelini",
+            "Madonna Grande",
+            "Ospedale",
+            "Madonna Grande"
+          ],
+          "corse": {
+            "feriale": [
+              ["06:10", "06:15", "06:23", "06:24", "06:25"],
+              ["06:40", "06:45", "06:53", "06:54", "06:55"],
+              ["13:00", "13:05", "13:13", "13:14", "13:15"],
+              ["13:55", "14:00", "14:08", "14:09", "14:10"],
+              ["14:56", "15:01", "15:09", "15:10", "15:11"],
+              ["15:55", "16:00", "16:08", "16:09", "16:10"],
+              ["16:55", "17:00", "17:08", "17:09", "17:10"],
+              ["17:56", "18:01", "18:09", "18:10", "18:11"],
+              ["18:56", "19:01", "19:09", "19:10", "19:11"]
+            ],
+            "sabato": [
+              ["06:10", "06:15", "06:23", "06:24", "06:25"],
+              ["06:40", "06:45", "06:53", "06:54", "06:55"],
+              ["08:55", "09:00", "09:08", "09:09", "09:10"],
+              ["12:35", "12:40", "12:48", "12:49", "12:50"],
+              ["13:55", "14:00", "14:08", "14:09", "14:10"],
+              ["14:56", "15:01", "15:09", "15:10", "15:11"],
+              ["15:55", "16:00", "16:08", "16:09", "16:10"],
+              ["16:55", "17:00", "17:08", "17:09", "17:10"],
+              ["17:56", "18:01", "18:09", "18:10", "18:11"],
+              ["18:56", "19:01", "19:09", "19:10", "19:11"]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "codice": "TU255",
+      "nome": "Linea A",
+      "fonte": {
+        "file": "fonti/TU255-3.pdf",
+        "url": "https://www.tmobility.biz/wp-content/uploads/2026/11/TU255-3.pdf",
+        "sha256": "0bc85976564a63409873df3fa42694ef33dc6623c551becc3b4f2eedea04736b"
+      },
+      "direzioni": [
+        {
+          "id": "verso-borghetto",
+          "da": "Madonna Grande",
+          "a": "Borghetto Stazione FS",
+          "fermate": [
+            "Madonna Grande",
+            "Ospedale",
+            "Berardelli",
+            "Chiorano",
+            "Casa Cantoniera",
+            "Borghetto Stazione FS"
+          ],
+          "corse": {
+            "feriale": [
+              ["14:10", "14:11", "14:16", "14:23", "14:30", "14:40"],
+              ["15:25", "15:26", "15:31", "15:38", "15:45", "15:55"]
+            ],
+            "sabato": [
+              ["12:55", "12:56", "13:01", "13:08", "13:15", "13:25"],
+              ["14:10", "14:11", "14:16", "14:23", "14:30", "14:40"],
+              ["15:15", "15:16", "15:21", "15:28", "15:35", "15:45"]
+            ]
+          }
+        },
+        {
+          "id": "verso-magliano",
+          "da": "Borghetto Stazione FS",
+          "a": "Madonna Grande",
+          "fermate": [
+            "Borghetto Stazione FS",
+            "Chiorano",
+            "Ospedale",
+            "Madonna Grande",
+            "Cimitero",
+            "Madonna Grande"
+          ],
+          "corse": {
+            "feriale": [
+              ["07:15", "07:32", "07:43", "07:44", "07:54", "08:00"],
+              ["14:40", "14:57", "15:08", "15:09", null, "15:15"]
+            ],
+            "sabato": [
+              ["07:15", "07:32", "07:43", "07:44", "07:54", "08:00"],
+              ["13:30", "13:47", "13:58", "13:59", null, "14:05"],
+              ["14:40", "14:57", "15:08", "15:09", null, "15:15"]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "codice": "TU256",
+      "nome": "Linea B",
+      "fonte": {
+        "file": "fonti/TU256-3.pdf",
+        "url": "https://www.tmobility.biz/wp-content/uploads/2026/11/TU256-3.pdf",
+        "sha256": "908bffc1e7cf9296970d8f831ffb74d39cbcc6f6c33defa9047cdc98570e35f4"
+      },
+      "direzioni": [
+        {
+          "id": "verso-borghetto",
+          "da": "Madonna Grande",
+          "a": "Borghetto Stazione FS",
+          "fermate": [
+            "Madonna Grande",
+            "Giglio",
+            "Frangelini",
+            "Campitelli",
+            "Borghetto Stazione FS"
+          ],
+          "corse": {
+            "feriale": [
+              ["08:10", "08:19", "08:33", "08:37", "08:53"],
+              ["14:10", "14:19", "14:33", "14:37", "14:53"],
+              ["16:10", "16:19", "16:33", "16:37", "16:53"]
+            ],
+            "sabato": [
+              ["08:10", "08:19", "08:33", "08:37", "08:53"],
+              ["14:10", "14:19", "14:33", "14:37", "14:53"],
+              ["16:10", "16:19", "16:33", "16:37", "16:53"]
+            ]
+          }
+        },
+        {
+          "id": "verso-magliano",
+          "da": "Borghetto Stazione FS",
+          "a": "Madonna Grande",
+          "fermate": [
+            "Borghetto Stazione FS",
+            "Foglia",
+            "Campitelli",
+            "Frangelini",
+            "Verzieri",
+            "Via Corinti Fiore Via Roma",
+            "Madonna Grande",
+            "Ospedale",
+            "Via Veneto lotti",
+            "Viale 13 Giugno",
+            "Via Corinti Fiore Via Roma",
+            "San Tomao",
+            "Verzieri",
+            "Frangelini",
+            "Via Flaminia (Km 62)",
+            "Via Romana Foglia",
+            "Via Romana Foglia",
+            "Cimitero",
+            "Viale 13 Giugno",
+            "Via Corinti Fiore Via Roma",
+            "Viale 13 Giugno",
+            "Madonna Grande"
+          ],
+          "corse": {
+            "feriale": [
+              ["07:20", "07:26", "07:35", "07:42", "07:45", "07:47", "07:49", "07:50", "07:52", "07:54", "07:55", "07:56", "07:57", "08:00", "08:02", "08:07", "08:08", "08:15", "08:17", "08:18", "08:19", "08:20"]
+            ],
+            "sabato": [
+              ["07:20", "07:26", "07:35", "07:42", "07:45", "07:47", "07:49", "07:50", "07:52", "07:54", "07:55", "07:56", "07:57", "08:00", "08:02", "08:07", "08:08", "08:15", "08:17", "08:18", "08:19", "08:20"],
+              ["07:25", "07:31", "07:40", "07:47", "07:50", "07:52", "07:54", "07:55", "07:57", "07:59", "08:00", "08:01", "08:02", "08:05", "08:07", "08:12", "08:13", "08:20", "08:22", "08:23", "08:24", "08:25"]
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

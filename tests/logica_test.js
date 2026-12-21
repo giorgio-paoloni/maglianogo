@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { adessoARoma, aggiungiGiorni, pasqua, tipoGiorno } from "../js/calendario.js";
 import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, statoBus } from "../js/corse.js";
 
-const dati = JSON.parse(Deno.readTextFileSync(new URL("../data/orari.json", import.meta.url)));
+// Copia fissa degli orari dal 16/12/2026: la logica si prova anche quando quelli veri cambiano.
+const dati = JSON.parse(Deno.readTextFileSync(new URL("./orari_di_prova.json", import.meta.url)));
 const [andata, ritorno] = dati.linee[0].direzioni; // TU257
 const alle = (data, ora) => ({ data, minuti: inMinuti(ora) });
 const prossima = (d, data, ora) => {
