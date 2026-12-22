@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { adessoARoma, aggiungiGiorni, motivoFermo, pasqua, scegliPeriodo, tipoGiorno } from "../js/calendario.js";
-import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, prossimoPassaggio, statoBus, tragitto } from "../js/corse.js";
+import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, prossimoPassaggio, statoBus, tragitto, viaggio } from "../js/corse.js";
 import { daProporre, distanza, inMetri, piuVicine, troppoLontano } from "../js/vicino.js";
 
 // Copia fissa degli orari dal 16/12/2026: la logica si prova anche quando quelli veri cambiano.
@@ -151,4 +151,16 @@ Deno.test("si propone la fermata vicina da cui si arriva a destinazione", () => 
   assert.equal(daProporre(vicine, "Stazione", con("Lotti", "Piazza")).nome, "Lotti");
   assert.equal(daProporre(vicine, "Stazione", con("Lontana")).nome, "Lotti"); // troppo fuori mano
   assert.equal(daProporre(vicine, "Lotti", con("Piazza")).nome, "Lotti"); // è già lì
+});
+
+Deno.test("senza destinazione si vede dove porta il prossimo bus della fermata", () => {
+  const corsa = (...voci) => voci.map(([fermata, min], riga) => ({ riga, fermata, min }));
+  const giro = corsa(["Stazione", 10], ["Piazza", 20], ["Cimitero", 30], ["Piazza", 36]);
+  const esito = (p, da, a, min) => { const v = viaggio(p, da, a, min); return v && [v.sali.min, v.scendi.fermata]; };
+  assert.deepEqual(esito(giro, "Stazione", "", 0), [10, "Piazza"]);
+  assert.deepEqual(esito(giro, "Piazza", "", 0), [20, "Cimitero"]); // non "per Piazza" partendo da Piazza
+  assert.equal(esito(giro, "Piazza", "", 21), null); // lì finisce la corsa
+  assert.equal(esito(corsa(["Stazione", 10], ["Piazza", 20], ["Piazza", 26]), "Piazza", "", 0), null);
+  assert.deepEqual(esito(giro, "Stazione", "Cimitero", 0), [10, "Cimitero"]);
+  assert.equal(daProporre([{ nome: "Lotti", metri: 5 }, { nome: "Piazza", metri: 9 }], "", () => true).nome, "Lotti");
 });

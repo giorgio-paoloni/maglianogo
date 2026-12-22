@@ -46,6 +46,17 @@ export function tragitto(passaggi, da, a, minuti = 0) {
   return null;
 }
 
+/**
+ * Viaggio da una fermata. Con una destinazione vale tragitto(); senza, il prossimo passaggio
+ * e la fermata più avanti a cui porta. Sono esclusi i bus che lì finiscono la corsa.
+ */
+export function viaggio(passaggi, da, a, minuti = 0) {
+  if (a) return tragitto(passaggi, da, a, minuti);
+  const sali = prossimoPassaggio(passaggi, da, minuti);
+  const scendi = sali && passaggi.slice(passaggi.indexOf(sali) + 1).filter((p) => p.fermata !== da).at(-1);
+  return scendi ? { sali, scendi } : null;
+}
+
 /** Stima di dove si trova il bus in base ai soli orari; null se la corsa non è in viaggio. */
 export function statoBus(passaggi, minuti) {
   const inizio = passaggi[0].min, fine = passaggi.at(-1).min;

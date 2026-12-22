@@ -1,8 +1,8 @@
 {
   "linee": {
-    "TU257": { "colore": "#2563EB", "etichetta": "Diretta", "zone": "Ospedale · Frangelini · Stazione FS", "andata": "verso-borghetto" },
-    "TU255": { "colore": "#047857", "etichetta": "Frazioni", "zone": "Chiorano · Berardelli · Casa Cantoniera", "andata": "verso-magliano" },
-    "TU256": { "colore": "#B45309", "etichetta": "Frazioni", "zone": "Foglia · Campitelli · Frangelini · Giglio · Cimitero", "andata": "verso-magliano" }
+    "TU257": { "colore": "#2563EB", "andata": "verso-borghetto" },
+    "TU255": { "colore": "#047857", "andata": "verso-magliano" },
+    "TU256": { "colore": "#B45309", "andata": "verso-magliano" }
   },
   "versi": { "verso-borghetto": "Per la Stazione", "verso-magliano": "Per Magliano" },
   "comune": "Magliano S.",
@@ -16,5 +16,5 @@
     "Madonna Grande": { "comune": "Magliano Sabina" }
   },
   "in_evidenza": ["Madonna Grande", "Borghetto Stazione FS", "Ospedale", "Frangelini"],
-  "tragitto_iniziale": { "da": "Madonna Grande", "a": "Borghetto Stazione FS" }
+  "tragitto_iniziale": { "da": "Madonna Grande" }
 }

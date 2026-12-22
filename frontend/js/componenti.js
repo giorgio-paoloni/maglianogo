@@ -24,7 +24,7 @@ export function trasparente(hex, alfa) {
 let info = {};
 export function usaInfo(nuove) { info = nuove ?? {}; }
 
-const SENZA_ASPETTO = { colore: "#52525B", etichetta: "", zone: "" };
+const SENZA_ASPETTO = { colore: "#52525B" };
 export const aspetto = (codice) => ({ ...SENZA_ASPETTO, ...info.linee?.[codice] });
 export const nomeVerso = (id) => info.versi?.[id] ?? id;
 export const inEvidenza = () => info.in_evidenza ?? [];
@@ -49,35 +49,23 @@ export const linkTreni = (f, classi = "mt-2 pt-2 border-t border-hairline/70") =
 export const barra = (perc, colore) =>
   `<div class="h-full rounded-full transition-all duration-300" style="width:${perc}%; background:${colore};"></div>`;
 
-/**
- * Tratta verticale continua. `vivi` sono i bus in viaggio nella direzione: il
- * primo determina riempimento e fermate superate, gli altri hanno solo il segnaposto.
- */
-export function tratta({ passaggi, vivi, colore, modale = false, scheda }) {
-  const primo = vivi[0];
-  const [centro, spessore] = modale ? [16, 6] : [22, 8];
+/** Tratta verticale di una corsa. `bus` è la posizione stimata (statoBus), se è in viaggio. */
+export function tratta({ passaggi, bus, colore, scheda }) {
   return passaggi.map((p, i) => {
     const ultima = i === passaggi.length - 1;
-    const superata = Boolean(primo && (i < primo.tratto || (i === primo.tratto && primo.percTratto > 0)));
-    const successiva = Boolean(primo && i === primo.tratto + 1);
+    const superata = Boolean(bus && (i < bus.tratto || (i === bus.tratto && bus.percTratto > 0)));
+    const successiva = Boolean(bus && i === bus.tratto + 1);
     let segmento = "";
     if (!ultima) {
-      const pieno = !primo || i > primo.tratto ? 0 : i < primo.tratto ? 100 : primo.percTratto;
-      const arrotonda = pieno > 0 && pieno < 100 ? "border-radius:0 0 9999px 9999px;" : "";
-      const bus = vivi.filter((v) => v.tratto === i).map((v) =>
-        `<div class="metro-bus-dot absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-20" style="top:${v.percTratto.toFixed(2)}%; background:${colore};${modale ? " width:24px; height:24px; font-size:12px;" : ""}" title="Posizione stimata del bus">🚌</div>`).join("");
-      segmento = `<div class="absolute left-1/2 -translate-x-1/2 z-0" style="top:${centro}px; bottom:-${centro}px; width:${spessore}px; background:${trasparente(colore, 0.24)};">
-        <div class="w-full transition-all duration-300" style="height:${pieno.toFixed(2)}%; background:${colore}; ${arrotonda}"></div>${bus}</div>`;
+      const pieno = !bus || i > bus.tratto ? 0 : i < bus.tratto ? 100 : bus.percTratto;
+      const segnaposto = bus?.tratto === i
+        ? `<div class="metro-bus-dot absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-20" style="top:${pieno.toFixed(2)}%; background:${colore};" title="Posizione stimata del bus">🚌</div>` : "";
+      segmento = `<div class="absolute left-1/2 -translate-x-1/2 z-0" style="top:16px; bottom:-16px; width:6px; background:${trasparente(colore, 0.24)};">
+        <div class="w-full transition-all duration-300" style="height:${pieno.toFixed(2)}%; background:${colore};"></div>${segnaposto}</div>`;
     }
-    const bordo = modale ? (successiva ? 3.5 : 2.5) : successiva ? 4 : 3;
-    const stile = `background:${superata ? colore : "#FFFFFF"}; border:${bordo}px solid ${colore};`
-      + (successiva && !modale ? ` box-shadow:0 0 0 4px ${trasparente(colore, 0.22)};` : "");
-    const pallino = modale
-      ? `<span class="relative z-10 mt-[9px] w-[14px] h-[14px] rounded-full shrink-0" style="${stile}"></span>`
-      : `<button type="button" data-azione="openStopModal" data-valore="${pulito(p.fermata)}" class="relative z-10 mt-[13px] w-[18px] h-[18px] rounded-full shrink-0 cursor-pointer transition-transform hover:scale-110" style="${stile}" aria-label="Dettagli fermata ${pulito(nomeBreve(p.fermata))}"></button>`;
     return `<div class="relative flex items-stretch gap-3">
-      <div class="relative ${modale ? "w-7" : "w-10"} shrink-0 flex justify-center">${segmento}${pallino}</div>
-      <div class="flex-1 min-w-0 ${ultima ? "" : "pb-4"}">${scheda(p, { prima: i === 0, ultima, superata, successiva })}</div>
+      <div class="relative w-7 shrink-0 flex justify-center">${segmento}<span class="relative z-10 mt-[9px] w-[14px] h-[14px] rounded-full shrink-0" style="background:${superata ? colore : "#FFFFFF"}; border:${successiva ? 3.5 : 2.5}px solid ${colore};"></span></div>
+      <div class="flex-1 min-w-0 ${ultima ? "" : "pb-4"}">${scheda(p, { superata, successiva })}</div>
     </div>`;
   }).join("");
 }

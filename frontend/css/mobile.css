@@ -1,42 +1,38 @@
-/* Interfaccia per telefono (sotto 768px). Su schermi più larghi resta quella in style.css. */
-@media (min-width: 768px) {
-    .solo-mobile { display: none !important; }
-    #partenze-mobile + * { margin-top: 0; }
-}
-@media (max-width: 767.98px) {
-    .solo-desktop { display: none !important; }
+/* Schermate dell'app: pensate per il telefono, uguali su schermi più larghi. */
 
-    /* Testi più grandi e link facili da toccare, senza cambiare il markup condiviso */
-    main .text-\[10px\], #detail-modal .text-\[10px\], nav .text-\[10px\] { font-size: 12px; }
-    main .text-\[11px\], #detail-modal .text-\[11px\] { font-size: 13px; }
-    main .text-xs, #detail-modal .text-xs { font-size: 14px; line-height: 1.45; }
-    main .text-sm, #detail-modal .text-sm { font-size: 16px; line-height: 1.4; }
-    main a.underline, #detail-modal a.underline { padding-block: 10px; }
-    #detail-modal .truncate { white-space: normal; }
-    #detail-modal .w-11 { width: 3.25rem; }
-    #detail-modal [data-azione="closeModal"] { width: 44px; height: 44px; font-size: 24px; }
-}
+/* Testi più grandi e link facili da toccare, senza cambiare il markup condiviso */
+main .text-\[10px\], #detail-modal .text-\[10px\], nav .text-\[10px\] { font-size: 12px; }
+main .text-\[11px\], #detail-modal .text-\[11px\] { font-size: 13px; }
+main .text-xs, #detail-modal .text-xs { font-size: 14px; line-height: 1.45; }
+main .text-sm, #detail-modal .text-sm { font-size: 16px; line-height: 1.4; }
+main a.underline, #detail-modal a.underline { padding-block: 10px; }
+#detail-modal .truncate { white-space: normal; }
+#detail-modal .w-11 { width: 3.25rem; }
+#detail-modal [data-azione="closeModal"] { width: 44px; height: 44px; font-size: 24px; }
 
 button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #2563EB; outline-offset: 2px; }
 body.modale-aperta { overflow: hidden; }
 
 /* Scelta del tragitto */
 .m-tragitto { position: relative; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; }
-.m-campo { display: block; padding: 10px 72px 10px 16px; }
-.m-campo + .m-campo { border-top: 1px solid #E4E4E7; }
-.m-campo span { display: block; font-size: 13px; color: #52525B; }
-.m-campo select { width: 100%; min-height: 32px; font-size: 18px; font-weight: 700; appearance: none; text-overflow: ellipsis; cursor: pointer;
+.m-campo { padding: 6px 16px 10px; }
+.m-campo + .m-campo { border-top: 1px solid #E4E4E7; padding-top: 10px; }
+.m-campo label { font-size: 14px; color: #52525B; }
+.m-campo-testa { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.m-campo-arrivo { display: flex; align-items: center; gap: 12px; }
+.m-campo-arrivo > div { flex: 1; min-width: 0; }
+.m-campo select { display: block; width: 100%; min-height: 36px; font-size: 19px; font-weight: 700; appearance: none; text-overflow: ellipsis; cursor: pointer;
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2352525B' stroke-width='2.5'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right center / 18px; padding-right: 24px; }
-.m-inverti { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 9999px; border: 1px solid #D4D4D8; background: #F6F6F4; display: flex; align-items: center; justify-content: center; }
+.m-inverti { flex-shrink: 0; width: 48px; height: 48px; border-radius: 9999px; border: 1px solid #D4D4D8; background: #F6F6F4; display: flex; align-items: center; justify-content: center; }
+.m-inverti.hidden { display: none; }
 .m-inverti:active { background: #E4E4E7; }
 .m-inverti svg { width: 22px; height: 22px; }
 
-.m-vicino { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border-radius: 12px; font-size: 15px; font-weight: 600; color: #1D4ED8; }
-.m-vicino:active { background: #E4E4E7; }
-.m-vicino:disabled { opacity: 0.6; }
-.m-vicino svg { width: 20px; height: 20px; flex-shrink: 0; }
-.m-vicino-esito { border: 1px solid #E4E4E7; background: #FFFFFF; border-radius: 12px; padding: 10px 14px; font-size: 15px; line-height: 1.4; color: #3F3F46; }
-.m-altre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 14px; }
+.m-vicino { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 600; color: #1D4ED8; white-space: nowrap; }
+.m-vicino svg { width: 18px; height: 18px; flex-shrink: 0; }
+.m-vicino[aria-pressed="true"] svg circle { fill: currentColor; }
+.m-vicino-esito { margin-top: 6px; font-size: 14px; line-height: 1.4; color: #3F3F46; }
+.m-altre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
 .m-altre button { min-height: 40px; padding: 4px 12px; border: 1px solid #D4D4D8; border-radius: 9999px; font-weight: 600; color: #111315; }
 
 .m-giorno { border: 1px solid #FCD34D; background: #FFFBEB; color: #451A03; border-radius: 12px; padding: 10px 14px; font-size: 15px; line-height: 1.4; }
@@ -58,22 +54,24 @@ body.modale-aperta { overflow: hidden; }
 /* Elenco delle corse */
 .m-titolo { font-size: 17px; font-weight: 700; margin: 20px 0 8px; }
 .m-lista { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; overflow: hidden; }
-.m-corsa { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px 8px 16px; text-align: left; }
+.m-corsa { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px 8px 16px; text-align: left; }
 .m-corsa + .m-corsa { border-top: 1px solid #E4E4E7; }
 .m-corsa:active { background: #F4F4F5; }
 .m-corsa:focus-visible { outline-offset: -3px; }
-.m-orari { display: flex; align-items: baseline; gap: 8px; font-size: 17px; color: #52525B; }
-.m-orari strong { font-size: 20px; color: #111315; }
-.m-dettagli { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #52525B; }
+.m-ora { font-size: 20px; min-width: 56px; }
+.m-verso { flex: 1; min-width: 0; font-size: 16px; line-height: 1.3; color: #27272A; }
+.m-verso small { display: block; font-size: 14px; color: #52525B; }
+.m-corsa .m-freccia { color: #71717A; }
 /* Orari che oggi non valgono */
 .m-avviso { margin-top: 12px; }
 .m-spenta { background: transparent; }
-.m-spenta .m-orari, .m-spenta .m-orari strong { color: #71717A; font-weight: 500; }
+.m-spenta .m-ora, .m-spenta .m-verso { color: #71717A; font-weight: 500; }
 .m-nota { font-size: 14px; line-height: 1.45; color: #52525B; margin: 8px 4px; }
 .m-passate { margin-top: 12px; }
 .m-passate summary { min-height: 44px; display: flex; align-items: center; padding: 0 4px; font-size: 15px; font-weight: 600; color: #52525B; cursor: pointer; }
 .m-passate summary::after { content: "Mostra"; margin-left: auto; text-decoration: underline; }
 .m-passate[open] summary::after { content: "Nascondi"; }
+.m-primario { width: 100%; min-height: 48px; border-radius: 12px; background: #18181B; color: #FFFFFF; font-size: 16px; font-weight: 600; }
 .m-treni { margin-top: 8px; padding: 0 4px; }
 
 /* Pulsanti di scelta nella scheda Orari */

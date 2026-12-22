@@ -2,20 +2,14 @@
   "linee": {
     "TU257": {
       "colore": "#2563EB",
-      "etichetta": "Diretta",
-      "zone": "Ospedale · Frangelini · Stazione FS",
       "andata": "verso-borghetto"
     },
     "TU255": {
       "colore": "#047857",
-      "etichetta": "Frazioni",
-      "zone": "Chiorano · Berardelli · Casa Cantoniera",
       "andata": "verso-magliano"
     },
     "TU256": {
       "colore": "#B45309",
-      "etichetta": "Frazioni",
-      "zone": "Foglia · Campitelli · Frangelini · Giglio · Cimitero",
       "andata": "verso-magliano"
     }
   },
@@ -42,7 +36,6 @@
     "Frangelini"
   ],
   "tragitto_iniziale": {
-    "da": "Madonna Grande",
-    "a": "Borghetto Stazione FS"
+    "da": "Madonna Grande"
   }
 }

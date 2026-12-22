@@ -1,4 +1,4 @@
-// Fermata più vicina. La posizione resta sul dispositivo: si legge solo quando lo si chiede e non si salva.
+// Fermata più vicina. La posizione resta sul dispositivo: si legge solo se la si attiva e non si salva.
 
 const RAGGIO_TERRA = 6371000;
 const LONTANO = 10000; // oltre 10 km nessuna fermata è "vicina"
@@ -26,6 +26,7 @@ export function piuVicine(punto, coordinate, nomi) {
 export function daProporre(vicine, destinazione, ciArriva) {
   const [prima] = vicine;
   if (prima.nome === destinazione) return prima;
+  if (!destinazione) return prima;
   const utile = vicine.find((f) => ciArriva(f.nome));
   return utile && utile.metri <= prima.metri + DEVIAZIONE ? utile : prima;
 }
@@ -43,9 +44,9 @@ export function trovaPosizione() {
     if (!navigator.geolocation) return no(new Error("Questo browser non può leggere la posizione. Scegli la fermata dall'elenco."));
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => ok({ punto: [coords.latitude, coords.longitude], precisione: coords.accuracy }),
-      (e) => no(new Error(e.code === 1
+      (e) => no(Object.assign(new Error(e.code === 1
         ? "La posizione è disattivata per questo sito. Puoi attivarla nelle impostazioni del telefono o scegliere la fermata dall'elenco."
-        : "Non riesco a trovare la tua posizione. Riprova o scegli la fermata dall'elenco.")),
+        : "Non riesco a trovare la tua posizione. Riprova o scegli la fermata dall'elenco."), { negata: e.code === 1 })),
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     );
   });

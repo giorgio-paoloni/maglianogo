@@ -1,11 +1,12 @@
-// Schermate per telefono: "Partenze" (da dove, verso dove, quando) e "Orari".
+// Schermate "Partenze" (la fermata e i suoi prossimi bus) e "Orari".
 import { aggiungiGiorni, formattaData, tipoGiorno } from "./calendario.js";
 import { linkTreni, nomeBreve, nomeVerso, pulito, targa, tragittoIniziale, treni } from "./componenti.js";
-import { statoBus, tragitto } from "./corse.js";
+import { statoBus, tragitto, viaggio } from "./corse.js";
 import { caricaCoordinate } from "./dati.js";
 import { daProporre, inMetri, piuVicine, trovaPosizione, troppoLontano } from "./vicino.js";
 
-const SUBITO = 3; // corse successive mostrate senza dover aprire l'elenco completo
+const SUBITO = 4; // corse successive mostrate senza dover aprire l'elenco completo
+const VECCHIA = 60000; // dopo un minuto, tornando sull'app, la posizione si rilegge
 const MEMORIA = "maglianogo-tragitto";
 const $ = (id) => document.getElementById(id);
 const maiuscola = (s) => s[0].toUpperCase() + s.slice(1);
@@ -23,12 +24,13 @@ const freccia = '<svg class="m-freccia" viewBox="0 0 24 24" fill="none" stroke="
 const apre = ({ corsa, sali, scendi }, data = "") =>
   `data-azione="apriViaggio" data-valore="${[corsa.id, sali.riga, scendi.riga, data].join("|")}"`;
 
-/** Riga di una corsa: partenza, arrivo, durata e linea. Apre tutte le fermate. */
-const riga = ({ corsa, sali, scendi }, { data, mostraLinea = true } = {}) => `
+/** Riga di una corsa: partenza, dove va o quando arriva, linea. Apre tutte le fermate. */
+const riga = ({ corsa, sali, scendi }, { data, testo, nota = "", mostraLinea = true }) => `
   <button type="button" class="m-corsa" ${apre({ corsa, sali, scendi }, data)}
-    aria-label="Partenza ${sali.ora}, arrivo ${scendi.ora}, linea ${pulito(corsa.linea)}. Vedi le fermate">
-    <span class="m-orari tabular"><strong>${sali.ora}</strong><span aria-hidden="true">→</span><span>${scendi.ora}</span></span>
-    <span class="m-dettagli"><span>${scendi.min - sali.min} min</span>${mostraLinea ? targa(corsa.linea) : ""}${freccia}</span>
+    aria-label="Partenza ${sali.ora}, arrivo a ${pulito(nomeBreve(scendi.fermata))} ${scendi.ora}, linea ${pulito(corsa.linea)}. Vedi le fermate">
+    <strong class="m-ora tabular">${sali.ora}</strong>
+    <span class="m-verso"><span>${testo}</span>${nota ? `<small>${nota}</small>` : ""}</span>
+    ${mostraLinea ? targa(corsa.linea) : ""}${freccia}
   </button>`;
 
 function leggiScelta() {
@@ -41,15 +43,21 @@ function leggiScelta() {
 
 export function creaMobile({ scrivi, aggiorna }) {
   let dati, corse, successivo, nomi;
-  const scelta = { ...tragittoIniziale(), ...leggiScelta() };
+  // `a` vuota: tutti i bus della fermata. `vicino`: la fermata la sceglie la posizione, a `metri` da qui.
+  const scelta = { ...tragittoIniziale(), ...leggiScelta(), metri: null };
+  let manuale = scelta.da; // ultima fermata scelta a mano: è la sola che si salva
+  let ricerca = 0, letta = 0; // numero dell'ultima ricerca della posizione e quando è riuscita
 
-  /** Orari da mostrare; se cambiano le fermate, una scelta che non esiste più torna a quella iniziale. */
+  function salva() {
+    try { localStorage.setItem(MEMORIA, JSON.stringify({ da: manuale, a: scelta.a, vicino: scelta.vicino })); } catch { /* si perde solo la preferenza */ }
+  }
+
+  /** Orari da mostrare; una fermata che non esiste più torna a quella iniziale. */
   function usa(periodo) {
     ({ dati, corse, successivo } = periodo);
     nomi = periodo.fermate.map((f) => f.nome);
-    if (!nomi.includes(scelta.da) || !nomi.includes(scelta.a) || scelta.da === scelta.a) {
-      Object.assign(scelta, { da: corse[0].passaggi[0].fermata, a: corse[0].passaggi.at(-1).fermata }, tragittoIniziale());
-    }
+    if (!nomi.includes(scelta.da)) scelta.da = manuale = nomi.find((n) => n === tragittoIniziale().da) ?? corse[0].passaggi[0].fermata;
+    if (!nomi.includes(scelta.a) || scelta.a === scelta.da) scelta.a = "";
     disegnaScelta();
   }
 
@@ -58,23 +66,12 @@ export function creaMobile({ scrivi, aggiorna }) {
   function disegnaScelta() {
     const opzioni = (elenco, scelto) => elenco.map((n) =>
       `<option value="${pulito(n)}"${n === scelto ? " selected" : ""}>${pulito(nomeBreve(n))}</option>`).join("");
-    const arrivi = raggiungibili(scelta.da);
     $("m-da").innerHTML = opzioni(nomi, scelta.da);
-    $("m-a").innerHTML = opzioni(nomi.filter((n) => arrivi.includes(n) || n === scelta.a), scelta.a);
-  }
-
-  function imposta(da, a) {
-    Object.assign(scelta, { da, a });
-    try { localStorage.setItem(MEMORIA, JSON.stringify(scelta)); } catch { /* si perde solo la preferenza */ }
-    disegnaScelta();
-    aggiorna();
-  }
-
-  /** Cambia la partenza e tiene la destinazione, se da lì ci si arriva. */
-  function parti(da) {
-    const arrivi = raggiungibili(da);
-    const a = [scelta.a, tragittoIniziale().a, tragittoIniziale().da, arrivi[0]].find((n) => arrivi.includes(n));
-    imposta(da, a);
+    $("m-a").innerHTML = `<option value="">Tutte le destinazioni</option>${opzioni(raggiungibili(scelta.da), scelta.a)}`;
+    $("m-inverti").classList.toggle("hidden", !scelta.a);
+    $("m-da-titolo").textContent = scelta.vicino && scelta.metri !== null ? `Vicino a te, a circa ${inMetri(scelta.metri)}` : "Da dove parti";
+    $("m-vicino-testo").textContent = scelta.vicino ? "Disattiva posizione" : "Usa la mia posizione";
+    $("m-vicino").setAttribute("aria-pressed", Boolean(scelta.vicino));
   }
 
   const messaggio = (html) => {
@@ -82,40 +79,59 @@ export function creaMobile({ scrivi, aggiorna }) {
     $("m-vicino-esito").classList.toggle("hidden", !html);
   };
 
-  async function vicinoAMe() {
-    const bottone = $("m-vicino");
-    if (bottone.disabled) return;
-    bottone.disabled = true;
-    messaggio("Cerco la tua posizione…");
+  /** Cambia la partenza. La destinazione resta se da lì ci si arriva, altrimenti si mostrano tutti i bus. */
+  function parti(da, { metri = null } = {}) {
+    const persa = scelta.a && scelta.a !== da && !raggiungibili(da).includes(scelta.a) ? scelta.a : "";
+    const vicino = metri !== null;
+    if (!vicino) { manuale = da; ricerca++; }
+    Object.assign(scelta, { da, a: persa || scelta.a === da ? "" : scelta.a, vicino, metri });
+    messaggio(persa ? `Da qui non ci sono bus diretti per ${pulito(nomeBreve(persa))}: ecco tutti quelli che passano.` : "");
+    salva();
+    disegnaScelta();
+    aggiorna();
+  }
+
+  /** Sceglie la fermata con la posizione. `daSola`: all'apertura, senza disturbare se non riesce. */
+  async function cercaVicino({ daSola = false } = {}) {
+    const questa = ++ricerca;
+    if (!daSola) $("m-vicino-testo").textContent = "Cerco…";
     try {
       const [{ punto, precisione }, coordinate] = await Promise.all([trovaPosizione(), caricaCoordinate()]);
+      if (questa !== ricerca) return; // nel frattempo la fermata è stata scelta a mano
       const vicine = piuVicine(punto, coordinate, nomi.filter((n) => raggiungibili(n).length));
       if (!vicine.length) throw new Error("Non ho le coordinate delle fermate. Scegli la fermata dall'elenco.");
       const [prima] = vicine;
       if (troppoLontano(prima.metri)) {
-        return messaggio(`Sei lontano da queste linee: la fermata più vicina è <strong>${pulito(nomeBreve(prima.nome))}</strong>, a circa ${inMetri(prima.metri)}.`);
+        throw new Error(`Sei lontano da queste linee: la fermata più vicina è ${nomeBreve(prima.nome)}, a circa ${inMetri(prima.metri)}.`);
       }
       const proposta = daProporre(vicine, scelta.a, (n) => raggiungibili(n).includes(scelta.a));
-      const altre = vicine.filter((f) => f !== proposta && f.metri <= 1000).slice(0, 2);
-      const perDove = proposta === prima ? "" : ` con bus per ${pulito(nomeBreve(scelta.a))}`;
-      parti(proposta.nome);
+      letta = Date.now();
+      parti(proposta.nome, { metri: proposta.metri });
       // Con un segnale impreciso la fermata giusta può essere un'altra: si dice e si propongono le altre.
-      messaggio(`<strong>${pulito(nomeBreve(proposta.nome))}</strong> è la fermata più vicina${perDove}: circa ${inMetri(proposta.metri)} in linea d'aria.
-        ${precisione > 150 ? `<br>Posizione poco precisa (±${inMetri(precisione)}): controlla che sia quella giusta.` : ""}
-        ${altre.length ? `<span class="m-altre">Vicine anche: ${altre.map((f) =>
-          `<button type="button" data-azione="partiDa" data-valore="${pulito(f.nome)}">${pulito(nomeBreve(f.nome))} · ${inMetri(f.metri)}</button>`).join("")}</span>` : ""}`);
+      const altre = vicine.filter((f) => f !== proposta && f.metri <= 1000).slice(0, precisione > 150 ? 2 : 1);
+      const avviso = [$("m-vicino-esito").innerHTML, precisione > 150 ? `Posizione poco precisa (±${inMetri(precisione)}): controlla la fermata.` : ""].filter(Boolean).join("<br>");
+      messaggio(avviso + (altre.length ? `<span class="m-altre">Oppure ${altre.map((f) =>
+        `<button type="button" data-azione="partiDa" data-valore="${pulito(f.nome)}">${pulito(nomeBreve(f.nome))} · ${inMetri(f.metri)}</button>`).join("")}</span>` : ""));
     } catch (errore) {
-      messaggio(pulito(errore instanceof TypeError ? "Non riesco a caricare le fermate. Controlla la connessione o scegli dall'elenco." : errore.message));
-    } finally {
-      bottone.disabled = false;
+      if (questa !== ricerca) return;
+      Object.assign(scelta, { vicino: false, metri: null });
+      if (errore.negata) salva(); // le altre volte si riprova alla prossima apertura
+      disegnaScelta();
+      messaggio(daSola ? "" : pulito(errore instanceof TypeError ? "Non riesco a caricare le fermate. Controlla la connessione o scegli dall'elenco." : errore.message));
     }
   }
 
-  $("m-da").addEventListener("change", (e) => { messaggio(""); parti(e.target.value); });
-  $("m-a").addEventListener("change", (e) => imposta(scelta.da, e.target.value));
+  $("m-da").addEventListener("change", (e) => parti(e.target.value));
+  $("m-a").addEventListener("change", (e) => {
+    scelta.a = e.target.value;
+    messaggio("");
+    salva();
+    disegnaScelta();
+    aggiorna();
+  });
 
   const viaggi = (tipo, minuti, elenco = corse) => elenco.filter((c) => c.tipo === tipo)
-    .map((corsa) => ({ corsa, ...tragitto(corsa.passaggi, scelta.da, scelta.a, minuti) }))
+    .map((corsa) => ({ corsa, ...viaggio(corsa.passaggi, scelta.da, scelta.a, minuti) }))
     .filter((v) => v.sali).sort((x, y) => x.sali.min - y.sali.min || x.scendi.min - y.scendi.min);
 
   /** Corse da mostrare: quelle rimaste oggi o, se finite, quelle del primo giorno utile. */
@@ -154,13 +170,12 @@ export function creaMobile({ scrivi, aggiorna }) {
 
     const p = prossime(m);
     const stazione = [scelta.da, scelta.a].find(treni);
-    const tabellone = stazione ? linkTreni(stazione, "m-treni") : "";
+    scrivi("m-treni", stazione ? linkTreni(stazione, "m-treni") : "");
     if (!p) {
-      const mai = !raggiungibili(scelta.da).includes(scelta.a);
-      scrivi("m-prossimo", `<div class="m-vuoto"><strong>${mai ? "Nessun bus diretto" : m.tipo === "scaduto" ? "Orari non validi per oggi" : "Nessun'altra corsa"}</strong>
-        <p>${mai ? `Non ci sono corse dirette da ${pulito(nomeBreve(scelta.da))} a ${pulito(nomeBreve(scelta.a))}. Scegli un'altra destinazione.`
-          : "Non risultano altre partenze negli orari disponibili."}</p></div>`);
-      scrivi("m-elenco", tabellone);
+      scrivi("m-prossimo", `<div class="m-vuoto"><strong>${m.tipo === "scaduto" ? "Orari non validi per oggi" : "Nessun'altra corsa"}</strong>
+        <p>Non risultano altre partenze negli orari disponibili.</p></div>`);
+      scrivi("m-elenco", "");
+      scrivi("m-resto", "");
       return;
     }
 
@@ -173,30 +188,38 @@ export function creaMobile({ scrivi, aggiorna }) {
       <span class="m-quando tabular">${maiuscola(quando)}</span>
       <span class="m-tappe">
         <span class="m-tappa"><strong class="tabular">${primo.sali.ora}</strong><span>${pulito(nomeBreve(scelta.da))}</span></span>
-        <span class="m-tappa"><strong class="tabular">${primo.scendi.ora}</strong><span>${pulito(nomeBreve(scelta.a))}</span></span>
+        <span class="m-tappa"><strong class="tabular">${primo.scendi.ora}</strong><span>${pulito(nomeBreve(primo.scendi.fermata))}</span></span>
       </span>
       ${situa ? `<span class="m-situazione">${situa}</span>` : ""}
     </button>`);
 
+    const elenco = (viaggi, traQuanto = false) => `<div class="m-lista">${viaggi.map((v) => {
+      const manca = v.sali.min - m.minuti;
+      const arrivo = `arrivo ${v.scendi.ora}`;
+      return riga(v, {
+        data: altroGiorno,
+        testo: scelta.a ? arrivo : `per ${pulito(nomeBreve(v.scendi.fermata))}`,
+        nota: [traQuanto && p.oggi && manca < 60 ? quanto(manca) : "", scelta.a ? `${v.scendi.min - v.sali.min} min di viaggio` : arrivo].filter(Boolean).join(" · "),
+      });
+    }).join("")}</div>`;
     const tipo = p.tipo === "sabato" && !p.oggi ? " · orario del sabato" : "";
-    const titolo = p.oggi ? "Più tardi" : `${maiuscola(giornoEsteso(p.data))}${tipo}`;
-    const passate = p.oggi ? viaggi(m.tipo).filter((v) => !p.elenco.some((x) => x.corsa === v.corsa)) : [];
+    scrivi("m-elenco", `<h2 class="m-titolo">${p.oggi ? "Bus successivi" : `${maiuscola(giornoEsteso(p.data))}${tipo}`}</h2>
+      ${altri.length ? elenco(altri.slice(0, SUBITO), true) : `<p class="m-nota">${p.oggi ? "È l'ultima corsa di oggi." : "È l'unica corsa della giornata."}</p>`}`);
+
+    // A parte, così non si richiude ogni minuto quando cambiano i tempi di attesa.
     const resto = altri.slice(SUBITO);
-    const elenco = (viaggi) => `<div class="m-lista">${viaggi.map((v) => riga(v, { data: altroGiorno })).join("")}</div>`;
-    scrivi("m-elenco", `
-      <h2 class="m-titolo">${titolo}</h2>
-      ${altri.length ? elenco(altri.slice(0, SUBITO)) : `<p class="m-nota">${p.oggi ? "È l'ultima corsa di oggi." : "È l'unica corsa della giornata."}</p>`}
-      ${resto.length + passate.length ? `<details class="m-passate"><summary>Altre corse${p.oggi ? " di oggi" : ""} (${resto.length + passate.length})</summary>
-        ${resto.length ? elenco(resto) : ""}${passate.length ? `<p class="m-nota">Già partite</p>${elenco(passate)}` : ""}</details>` : ""}
-      ${tabellone}`);
+    const passate = p.oggi ? viaggi(m.tipo).filter((v) => !p.elenco.some((x) => x.corsa === v.corsa)) : [];
+    const quante = resto.length + passate.length;
+    scrivi("m-resto", quante ? `<details class="m-passate"><summary>Altre corse${p.oggi ? " di oggi" : ""} (${quante})</summary>
+      ${resto.length ? elenco(resto) : ""}${passate.length ? `<p class="m-nota">Già partite</p>${elenco(passate)}` : ""}</details>` : "");
   }
 
-  /** Corse di una linea in elenco: su telefono la tabella con tante colonne non si legge. */
+  /** Tutte le corse di una linea in una direzione. */
   function disegnaOrari(stato, elenco, m) {
     const scelto = (si) => `class="${si ? "attivo" : ""}" aria-pressed="${si}"`;
     const verso = elenco[0].direzione.id;
     const oggi = m.tipo === stato.tipoTab, sabato = stato.tipoTab === "sabato";
-    const viaggio = (corsa) => ({ corsa, sali: corsa.passaggi[0], scendi: corsa.passaggi.at(-1) });
+    const intera = (corsa) => ({ corsa, sali: corsa.passaggi[0], scendi: corsa.passaggi.at(-1) });
     scrivi("m-orari", `
       <div class="m-scelta">${dati.linee.map((l) => `<button type="button" data-azione="orariLinea" data-valore="${pulito(l.codice)}" ${scelto(l.codice === stato.lineaTab)}>${pulito(l.codice)}</button>`).join("")}</div>
       <div class="m-scelta">
@@ -207,16 +230,24 @@ export function creaMobile({ scrivi, aggiorna }) {
         m.fermo ? `<strong>Oggi non passano autobus: ${pulito(m.fermo)}.</strong> Qui sotto gli orari degli altri giorni.`
         : m.tipo === "scaduto" ? "<strong>Questi orari non sono validi per oggi.</strong>"
         : `<strong>Oggi non vale questo orario:</strong> vale quello ${m.tipo === "sabato" ? "del sabato" : "dal lunedì al venerdì"}.`}</div>`}
-      <div class="m-lista${oggi ? "" : " m-spenta"}">${elenco.map((c) => riga(viaggio(c), { mostraLinea: false })).join("")}</div>
+      <div class="m-lista${oggi ? "" : " m-spenta"}">${elenco.map((c) => riga(intera(c), { testo: `arrivo ${c.passaggi.at(-1).ora}`, mostraLinea: false })).join("")}</div>
       <p class="m-nota">Tocca una corsa per vedere le fermate. Domenica e festivi: nessuna corsa.</p>`);
   }
 
   return {
     usa, disegnaPartenze, disegnaOrari,
+    /** All'apertura: se la posizione era rimasta attiva, si riparte dalla fermata più vicina. */
+    avvia() { if (scelta.vicino) cercaVicino({ daSola: true }); },
+    /** Tornando sull'app ci si può essere spostati. */
+    riprendi() { if (scelta.vicino && Date.now() - letta > VECCHIA) cercaVicino({ daSola: true }); },
     azioni: {
-      invertiTragitto: () => { messaggio(""); imposta(scelta.a, scelta.da); },
-      partiDa: (nome) => { messaggio(""); parti(nome); },
-      vicinoAMe,
+      invertiTragitto() {
+        const { da, a } = scelta;
+        scelta.a = da;
+        parti(a);
+      },
+      partiDa: (nome) => parti(nome),
+      vicinoAMe() { if (scelta.vicino) parti(scelta.da); else cercaVicino(); },
     },
   };
 }

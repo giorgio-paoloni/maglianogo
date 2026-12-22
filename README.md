@@ -51,7 +51,7 @@ Nome e icona stanno in `frontend/manifest.webmanifest` (Android) e in `frontend/
 
 ## Fermata più vicina
 
-Le coordinate delle paline stanno in `backend/fonti/fermate.json`, prese dalla mappa ufficiale ASTRAL. `python backend/prepara_dati.py` ne ricava `frontend/data/fermate.json`, che è quello che usa l'app. Se un nuovo orario aggiunge una fermata senza coordinate i test lo segnalano. La posizione di chi usa l'app si legge solo su richiesta e non lascia il dispositivo.
+Le coordinate delle paline stanno in `backend/fonti/fermate.json`, prese dalla mappa ufficiale ASTRAL. `python backend/prepara_dati.py` ne ricava `frontend/data/fermate.json`, che è quello che usa l'app. Se un nuovo orario aggiunge una fermata senza coordinate i test lo segnalano. La posizione di chi usa l'app si legge solo se la si attiva, anche alle aperture successive finché non la si disattiva, e non lascia il dispositivo: si salva solo la scelta di usarla.
 
 ## Mappa
 

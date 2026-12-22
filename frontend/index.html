@@ -35,15 +35,14 @@
                         <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-ink truncate">MaglianoGO</h1>
                         <span class="hidden sm:inline-block text-[10px] font-semibold text-muted bg-canvas border border-hairline px-1.5 py-0.5 rounded">UdR 6 Tuscia</span>
                     </div>
-                    <p class="solo-desktop text-[11px] text-muted truncate">Trasporto locale · Magliano Sabina</p>
                 </div>
             </div>
 
             <!-- Navigazione Desktop / Tablet -->
             <nav class="hidden md:flex items-center gap-1 bg-canvas p-1 rounded-lg border border-hairline" aria-label="Navigazione principale">
-                <button type="button" data-azione="switchTab" data-valore="adesso" data-tab="adesso" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Adesso</button>
+                <button type="button" data-azione="switchTab" data-valore="adesso" data-tab="adesso" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Partenze</button>
                 <button type="button" data-azione="switchTab" data-valore="mappa" data-tab="mappa" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Mappa</button>
-                <button type="button" data-azione="switchTab" data-valore="linee" data-tab="linee" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Linee</button>
+                <button type="button" data-azione="switchTab" data-valore="linee" data-tab="linee" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Orari</button>
                 <button type="button" data-azione="switchTab" data-valore="info" data-tab="info" class="desk-nav-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition">
                     <span>Info</span>
                     <span id="desk-info-badge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500 text-white tabular leading-none">0</span>
@@ -119,122 +118,38 @@
         <noscript><p class="p-4 text-sm">Per vedere gli orari serve JavaScript. In alternativa consulta i <a class="underline" href="https://www.tmobility.biz/servizi/trasporto-pubblico-locale/">PDF del gestore</a>.</p></noscript>
 
         <!-- =====================================================
-             TAB 1: ADESSO (TRATTA LINEARE + BUS STIMATI + FERMATE)
+             PARTENZE: LA FERMATA E I SUOI PROSSIMI BUS
         ====================================================== -->
-        <section id="screen-adesso" class="px-4 pt-4 space-y-4">
-            <!-- Telefono: da dove, verso dove, quando -->
-            <div id="partenze-mobile" class="solo-mobile space-y-3">
-                <div class="m-tragitto">
-                    <h2 class="sr-only">Trova il prossimo bus</h2>
-                    <label class="m-campo"><span>Da dove parti</span><select id="m-da"></select></label>
-                    <label class="m-campo"><span>Dove vai</span><select id="m-a"></select></label>
-                    <button type="button" class="m-inverti" data-azione="invertiTragitto" aria-label="Inverti partenza e arrivo">
+        <section id="screen-adesso" class="max-w-2xl mx-auto px-4 pt-4 space-y-3">
+            <h2 class="sr-only">Prossimi bus</h2>
+            <div class="m-tragitto">
+                <div class="m-campo">
+                    <div class="m-campo-testa">
+                        <label for="m-da" id="m-da-titolo">Da dove parti</label>
+                        <button type="button" id="m-vicino" class="m-vicino" data-azione="vicinoAMe">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path stroke-linecap="round" d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+                            <span id="m-vicino-testo">Usa la mia posizione</span>
+                        </button>
+                    </div>
+                    <select id="m-da"></select>
+                    <div id="m-vicino-esito" class="m-vicino-esito hidden" role="status"></div>
+                </div>
+                <div class="m-campo m-campo-arrivo">
+                    <div>
+                        <label for="m-a">Dove vai</label>
+                        <select id="m-a"></select>
+                    </div>
+                    <button type="button" id="m-inverti" class="m-inverti hidden" data-azione="invertiTragitto" aria-label="Inverti partenza e arrivo">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 4v15m0 0l-4-4m4 4l4-4M16 20V5m0 0l-4 4m4-4l4 4"/></svg>
                     </button>
                 </div>
-                <button type="button" id="m-vicino" class="m-vicino" data-azione="vicinoAMe">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path stroke-linecap="round" d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
-                    Usa la mia posizione
-                </button>
-                <div id="m-vicino-esito" class="m-vicino-esito hidden" role="status"></div>
-                <div id="m-giorno" class="m-giorno hidden"></div>
-                <div id="m-prossimo"></div>
-                <div id="m-elenco"></div>
-                <p class="m-nota">Orari programmati, non in tempo reale. <span data-verifica></span></p>
             </div>
-
-            <!-- Nota discreta stime indicative -->
-            <div class="solo-desktop bg-surface border border-hairline rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                <p class="leading-snug">
-                    <strong class="text-ink">Orari e posizioni indicative:</strong> tutte le posizioni dei bus e le attese sono <strong class="text-ink">stime teoriche</strong> basate sugli orari programmati (non tracciamento GPS in tempo reale). <span data-verifica></span>
-                </p>
-                <a href="https://udr6.astralspa.it/" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-ink underline shrink-0">
-                    Mappa ufficiale ASTRAL ↗
-                </a>
-            </div>
-
-            <!-- Griglia responsive interna (MAI sulla <section>, così hidden funziona sempre su desktop) -->
-            <div class="solo-desktop grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-
-                <!-- COLONNA SINISTRA: SCHEMA LINEARE STILE METRO -->
-                <div class="lg:col-span-7 space-y-3.5">
-                    <!-- Selettore Linee esplicito con capolinea e zone servite -->
-                    <div id="metro-line-selector" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <!-- Popolato dinamicamente -->
-                    </div>
-
-                    <!-- Scheda Tratta Lineare -->
-                    <div class="bg-surface border border-hairline rounded-2xl overflow-hidden">
-                        <!-- Intestazione Direzioni -->
-                        <div class="p-3.5 border-b border-hairline bg-canvas/60 space-y-2.5">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-surface border border-hairline rounded-xl p-1">
-                                <button type="button" id="metro-dir-andata" data-azione="selectMetroDir" data-valore="andata" class="py-2 px-3 rounded-lg text-xs font-semibold transition text-center"></button>
-                                <button type="button" id="metro-dir-ritorno" data-azione="selectMetroDir" data-valore="ritorno" class="py-2 px-3 rounded-lg text-xs font-semibold transition text-center"></button>
-                            </div>
-
-                            <!-- Riepilogo percorso direzione -->
-                            <p id="metro-route-summary" class="text-[11px] text-muted leading-snug"></p>
-
-                            <!-- Striscia stato corsa + badge stima -->
-                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-hairline/70">
-                                <div class="flex items-center gap-2 min-w-0">
-                                    <span id="metro-status-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-300 shrink-0"></span>
-                                    <p id="metro-status-summary" class="text-xs font-semibold text-ink">Caricamento stato corsa...</p>
-                                </div>
-                                <span class="text-[10px] font-semibold text-muted bg-surface border border-hairline px-2 py-0.5 rounded shrink-0">
-                                    Stima teorica · Non GPS
-                                </span>
-                            </div>
-
-                            <!-- Barra avanzamento complessiva corsa (solo se in corsa) -->
-                            <div id="metro-overall-progress-wrap" class="hidden space-y-1 pt-0.5">
-                                <div class="flex items-center justify-between text-[11px] text-muted tabular">
-                                    <span>Avanzamento stimato della corsa</span>
-                                    <span id="metro-overall-progress-label" class="font-bold text-ink">0%</span>
-                                </div>
-                                <div class="w-full h-2 bg-zinc-200/80 rounded-full overflow-hidden">
-                                    <div id="metro-overall-progress-bar" class="h-full rounded-full transition-all duration-300" style="width:0%;"></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Corpo Tratta Verticale Continua -->
-                        <div id="metro-track-container" class="p-4 sm:p-5">
-                            <!-- Popolato dinamicamente -->
-                        </div>
-                    </div>
-                </div>
-
-                <!-- COLONNA DESTRA: CONTESTO GIORNO + BUS PREVISTI + ELENCO FERMATE -->
-                <div class="lg:col-span-5 space-y-5">
-                    <!-- Banner giorno (Sabato / Festivo / Eccezione Back-end) -->
-                    <div id="day-context-banner" class="hidden rounded-xl border p-3.5 text-xs leading-relaxed"></div>
-
-                    <!-- Sezione: Bus previsti ora -->
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-xs font-bold uppercase tracking-wider text-muted flex items-center gap-2">
-                                <span>Bus previsti ora</span>
-                                <span class="text-[10px] font-semibold normal-case tracking-normal text-muted bg-surface border border-hairline px-1.5 py-0.5 rounded">
-                                    Stima teorica
-                                </span>
-                            </h2>
-                            <span id="active-bus-count" class="text-xs font-semibold tabular text-muted">0 previsti</span>
-                        </div>
-                        <div id="active-buses-container" class="space-y-2.5"></div>
-                    </div>
-
-                    <!-- Sezione: Tutte le fermate e partenze indicative -->
-                    <div class="space-y-2.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <h2 class="text-xs font-bold uppercase tracking-wider text-muted">Fermate e partenze indicative</h2>
-                            <span id="stops-count-label" class="text-[11px] text-muted tabular"></span>
-                        </div>
-                        <div id="stops-list-container" class="space-y-2.5"></div>
-                    </div>
-                </div>
-
-            </div>
+            <div id="m-giorno" class="m-giorno hidden"></div>
+            <div id="m-prossimo"></div>
+            <div id="m-elenco"></div>
+            <div id="m-resto"></div>
+            <div id="m-treni"></div>
+            <p class="m-nota">Orari programmati, non in tempo reale. <span data-verifica></span></p>
         </section>
 
         <!-- =====================================================
@@ -256,61 +171,15 @@
         </section>
 
         <!-- =====================================================
-             TAB 2: LINEE (ORARI COMPLETI)
+             ORARI COMPLETI PER LINEA
         ====================================================== -->
-        <section id="screen-linee" class="hidden max-w-5xl mx-auto px-4 pt-4 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div>
-                    <h2 class="text-lg font-bold tracking-tight text-ink">Orari</h2>
-                    <p id="sched-period-subtitle" class="solo-desktop text-xs text-muted"></p>
-                </div>
-                <button type="button" data-azione="showCurrentLineInMetro" class="solo-desktop inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-hairline bg-surface hover:bg-zinc-100 text-xs font-semibold text-ink transition shrink-0">
-                    Vedi questa linea su Adesso
-                </button>
-            </div>
-
-            <div id="m-orari" class="solo-mobile"></div>
-
-            <!-- Selettore Linee esplicito -->
-            <div id="sched-line-selector" class="solo-desktop grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
-
-            <!-- Toggle Direzione -->
-            <div class="solo-desktop bg-surface border border-hairline rounded-xl p-1 grid grid-cols-1 sm:grid-cols-2 gap-1">
-                <button type="button" id="sched-dir-andata" data-azione="selectScheduleDir" data-valore="andata" class="py-2 px-3 text-xs font-semibold rounded-lg transition text-center"></button>
-                <button type="button" id="sched-dir-ritorno" data-azione="selectScheduleDir" data-valore="ritorno" class="py-2 px-3 text-xs font-semibold rounded-lg transition text-center"></button>
-            </div>
-
-            <!-- Tipo di giorno: nei PDF il sabato ha una tabella separata -->
-            <div class="solo-desktop bg-surface border border-hairline rounded-xl p-1 grid grid-cols-2 gap-1">
-                <button type="button" id="sched-tipo-feriale" data-azione="selectScheduleType" data-valore="feriale" class="py-2 px-3 text-xs font-semibold rounded-lg transition text-center">Feriale</button>
-                <button type="button" id="sched-tipo-sabato" data-azione="selectScheduleType" data-valore="sabato" class="py-2 px-3 text-xs font-semibold rounded-lg transition text-center">Sabato</button>
-            </div>
-
-            <!-- Percorso direzione selezionata -->
-            <p id="sched-route-summary" class="solo-desktop text-xs text-muted px-1"></p>
-
-            <!-- Tabella Oraria con intestazione autoesplicativa -->
-            <div class="solo-desktop bg-surface border border-hairline rounded-xl overflow-hidden">
-                <div class="px-4 py-3 border-b border-hairline flex flex-wrap items-center justify-between gap-2 bg-canvas/60">
-                    <span id="sched-table-subtitle" class="text-xs font-bold text-ink"></span>
-                    <span id="sched-next-pill" class="text-[11px] font-semibold px-2.5 py-1 rounded-md border border-hairline bg-surface text-ink tabular"></span>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-xs tabular">
-                        <thead id="sched-thead"></thead>
-                        <tbody id="sched-tbody" class="divide-y divide-hairline"></tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Nota Sabato / Festivi / Orari indicativi -->
-            <div class="solo-desktop bg-surface border border-hairline rounded-xl p-4 text-xs text-muted leading-relaxed space-y-1">
-                <p><strong class="text-ink">Nota sugli orari:</strong> gli orari in tabella derivano dai prospetti ufficiali T-Mobility e sono da intendersi come <strong class="text-ink">riferimento indicativo</strong> (non tengono conto di ritardi o soppressioni in tempo reale). In alcuni giorni feriali delle vacanze vale l'orario del sabato: l'app ne tiene conto. Sono riportate le fermate dei PDF; quelle intermedie e le variazioni dell'ultimo minuto sono su <a href="https://udr6.astralspa.it/" target="_blank" rel="noopener noreferrer" class="text-ink font-semibold underline">udr6.astralspa.it</a>. Nessun servizio domenica e festivi.</p>
-            </div>
+        <section id="screen-linee" class="hidden max-w-2xl mx-auto px-4 pt-4">
+            <h2 class="text-lg font-bold tracking-tight text-ink">Orari</h2>
+            <div id="m-orari"></div>
         </section>
 
         <!-- =====================================================
-             TAB 4: INFO (AVVISI, POI VOCI DA APRIRE)
+             INFO (AVVISI, POI VOCI DA APRIRE)
         ====================================================== -->
         <section id="screen-info" class="hidden max-w-2xl mx-auto px-4 pt-4 space-y-3">
             <h2 class="text-lg font-bold tracking-tight text-ink">Avvisi</h2>
@@ -371,7 +240,7 @@
                     <strong class="text-ink">MaglianoGO</strong> è uno strumento indipendente ad uso informativo personale, <strong class="text-ink">non affiliato</strong> al Comune di Magliano Sabina, ad ASTRAL S.p.A., a T-Mobility S.r.l. o a Trenitalia S.p.A.
                 </p>
                 <p>
-                    Tutti gli orari, le posizioni dei bus lungo la tratta e i tempi di attesa sono <strong class="text-ink">stime indicative</strong> ricavate da orari pubblici programmati e <strong class="text-ink">non rappresentano tracciamento GPS in tempo reale</strong>. Per ritardi, deviazioni o soppressioni fare sempre riferimento ai canali ufficiali. La tua posizione viene letta solo se tocchi «Usa la mia posizione»: resta sul tuo dispositivo e non viene salvata né inviata. Quando apri la scheda Mappa, lo sfondo arriva da OpenStreetMap, che riceve il tuo indirizzo IP e la zona visualizzata.
+                    Tutti gli orari, le posizioni dei bus lungo la tratta e i tempi di attesa sono <strong class="text-ink">stime indicative</strong> ricavate da orari pubblici programmati e <strong class="text-ink">non rappresentano tracciamento GPS in tempo reale</strong>. Per ritardi, deviazioni o soppressioni fare sempre riferimento ai canali ufficiali. La tua posizione viene letta solo se attivi «Usa la mia posizione», e poi ogni volta che riapri l'app finché non la disattivi. Resta sul tuo dispositivo: non viene inviata, e si salva solo la scelta di usarla. Quando apri la scheda Mappa, lo sfondo arriva da OpenStreetMap, che riceve il tuo indirizzo IP e la zona visualizzata.
                 </p>
                 </details>
             </div>
