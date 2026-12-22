@@ -239,7 +239,6 @@ export function creaMobile({ scrivi, aggiorna }) {
 
   return {
     usa, disegnaPartenze, disegnaOrari,
-    partenza: () => scelta.da,
     lineaProssima: (m) => prossime(m)?.elenco[0].corsa.linea,
     /** All'apertura: se la posizione era rimasta attiva, si riparte dalla fermata più vicina. */
     avvia() { if (scelta.vicino) cercaVicino({ daSola: true }); },

@@ -48,7 +48,7 @@ export const targa = (codice) =>
   `<span class="targa" style="background:${aspetto(codice).colore}">${conCodice(codice)}</span>`;
 
 /**
- * Corsa intera in orizzontale: capolinea, fermate e bus stimato. `mia` è il passaggio alla fermata
+ * Corsa intera in orizzontale: solo i capolinea e il bus stimato. `mia` è il passaggio alla fermata
  * di chi guarda: ha un segnaposto rosso e il nome. Riempimento e bus seguono la variabile --p, che si aggiorna con avanza().
  */
 export function barraCorsa({ id, linea, passaggi }, minuti, mia) {
@@ -58,7 +58,7 @@ export function barraCorsa({ id, linea, passaggi }, minuti, mia) {
   const qui = mia ? `<span class="mp-mia" style="--q:${posto(mia)}"><span class="mp-mia-nome"><small>La tua fermata</small><strong>${pulito(nomeBreve(mia.fermata))}</strong></span></span>` : "";
   return `${qui}<span class="mp-tratta" data-corsa="${pulito(id)}" style="--c:${aspetto(linea).colore}">
       <span class="mp-fatta"></span>
-      ${passaggi.map((p) => `<span class="mp-fermata${p.min <= minuti ? " mp-superata" : ""}${p === mia ? " mp-scelta" : ""}" style="left:${posto(p)}%"></span>`).join("")}
+      ${[...new Set([prima, ultima, mia])].filter(Boolean).map((p) => `<span class="mp-fermata${p.min <= minuti ? " mp-superata" : ""}${p === mia ? " mp-scelta" : ""}" style="left:${posto(p)}%"></span>`).join("")}
       <span class="mp-mezzo" aria-hidden="true">🚌</span></span>
     <span class="mp-capolinea"><span><strong class="tabular">${prima.ora}</strong> ${pulito(nomeCapolinea(prima.fermata))}</span><span><strong class="tabular">${ultima.ora}</strong> ${pulito(nomeCapolinea(ultima.fermata))}</span></span>`;
 }

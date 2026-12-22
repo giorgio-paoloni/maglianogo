@@ -370,7 +370,7 @@ try {
   salvati = caricati.salvati;
   usaInfo(caricati.info);
   mobile = creaMobile({ scrivi, aggiorna });
-  mappa = creaMappa({ scrivi, ripresa, momento, partenza: () => mobile.partenza(), apriCorsa: azioni.openTripTrackerModal, apriFermata: azioni.openStopModal });
+  mappa = creaMappa({ scrivi, ripresa, momento, apriCorsa: azioni.openTripTrackerModal, apriFermata: azioni.openStopModal });
   applicaDati(novita(null, caricati));
   if (new URLSearchParams(location.search).get("debug") === "1") {
     sim = creaSimulatore({ aggiorna });
