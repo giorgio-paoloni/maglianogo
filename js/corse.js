@@ -31,6 +31,11 @@ export function passaggi(direzione, corsa) {
   return corsa.flatMap((ora, riga) => (ora ? [{ riga, fermata: direzione.fermate[riga], ora, min: inMinuti(ora) }] : []));
 }
 
+/** Prossimo passaggio utile per partire: una corsa che ripassa dalla fermata conta una volta sola. */
+export function prossimoPassaggio(passaggi, fermata, minuti) {
+  return passaggi.slice(0, -1).find((p) => p.fermata === fermata && p.min >= Math.floor(minuti)) ?? null;
+}
+
 /** Stima di dove si trova il bus in base ai soli orari; null se la corsa non è in viaggio. */
 export function statoBus(passaggi, minuti) {
   const inizio = passaggi[0].min, fine = passaggi.at(-1).min;

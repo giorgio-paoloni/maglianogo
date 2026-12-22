@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { adessoARoma, aggiungiGiorni, pasqua, tipoGiorno } from "../js/calendario.js";
-import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, statoBus } from "../js/corse.js";
+import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, prossimoPassaggio, statoBus } from "../js/corse.js";
 
 // Copia fissa degli orari dal 16/12/2026: la logica si prova anche quando quelli veri cambiano.
 const dati = JSON.parse(Deno.readTextFileSync(new URL("./orari_di_prova.json", import.meta.url)));
@@ -73,4 +73,13 @@ Deno.test("le fermate saltate non entrano nella stima", () => {
   assert.equal(corsa[4], null);
   const s = statoBus(passaggi(d, corsa), inMinuti("15:12"));
   assert.deepEqual([s.da.ora, s.a.ora, s.a.riga, s.percTratto], ["15:09", "15:15", 5, 50]);
+});
+
+Deno.test("una corsa che ripassa dalla fermata compare una volta sola", () => {
+  const p = passaggi(andata, andata.corse.feriale[0]); // Madonna Grande 05:50 e 05:52
+  const a = (fermata, ora) => prossimoPassaggio(p, fermata, inMinuti(ora) + 0.5)?.ora ?? null;
+  assert.equal(a("Madonna Grande", "05:50"), "05:50");
+  assert.equal(a("Madonna Grande", "05:51"), "05:52");
+  assert.equal(a("Madonna Grande", "05:53"), null);
+  assert.equal(a("Borghetto Stazione FS", "05:40"), null); // è l'arrivo, non una partenza
 });

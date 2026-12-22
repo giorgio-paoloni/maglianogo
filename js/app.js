@@ -1,7 +1,8 @@
 import { adessoARoma, aggiungiGiorni, formattaData, inVigore, tipoGiorno } from "./calendario.js";
-import { passaggi, prossimaCorsa, statoBus } from "./corse.js";
+import { passaggi, prossimaCorsa, prossimoPassaggio, statoBus } from "./corse.js";
 import { ASPETTO, attesa, barra, inTesto, linkTreni, nomeBreve, nomeEsteso, pulito, STAZIONE, targa, tratta } from "./componenti.js";
 import { caricaAvvisi, caricaOrari } from "./dati.js";
+import { creaNavigazione } from "./navigazione.js";
 import { creaSimulatore } from "./simulatore.js";
 
 const $ = (id) => document.getElementById(id);
@@ -10,10 +11,10 @@ const SCHEDE = ["adesso", "linee", "biglietti", "info"];
 const VERSI = ["andata", "ritorno"];
 const TIPI = { feriale: "Feriale", sabato: "Sabato", festivo: "Festivo" };
 
-let dati, avvisi, corse, fermate, sim;
+let dati, avvisi, corse, fermate, sim, salvati = false;
 const stato = {
   scheda: "adesso", linea: "TU257", verso: "andata", evidenziata: null,
-  lineaTab: "TU257", versoTab: "andata", tipoTab: "feriale", modale: null, ultimaData: null,
+  lineaTab: "TU257", versoTab: "andata", tipoTab: "feriale", modale: null, ultimaData: null, inAlto: false,
 };
 
 /* ==== Dati derivati da orari.json ==== */
@@ -238,9 +239,8 @@ function disegnaFermate(m) {
   $("stops-count-label").textContent = `${fermate.length} fermate`;
   const oggi = corseOggi(m);
   scrivi("stops-list-container", fermate.map((f) => {
-    const partenze = oggi.flatMap((c) => c.passaggi.slice(0, -1)
-      .filter((p) => p.fermata === f.nome && p.min >= Math.floor(m.minuti)).map((p) => ({ c, p })))
-      .sort((a, b) => a.p.min - b.p.min).slice(0, 3);
+    const partenze = oggi.map((c) => ({ c, p: prossimoPassaggio(c.passaggi, f.nome, m.minuti) }))
+      .filter(({ p }) => p).sort((a, b) => a.p.min - b.p.min).slice(0, 3);
     const elenco = partenze.map(({ c, p }) => `<div class="py-1.5 flex items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2 min-w-0">
           <span class="w-2 h-2 rounded-full shrink-0" style="background:${ASPETTO[c.linea].colore}"></span>
@@ -373,7 +373,7 @@ const breve = (d) => formattaData(d, { day: "2-digit", month: "2-digit", year: "
 function disegnaFisse() {
   const periodo = `In vigore dal ${breve(dati.valido_dal)} al ${breve(dati.valido_al)}`;
   const verifica = `Orari verificati il ${breve(dati.verificato_il)}`;
-  document.querySelector("[data-verifica]").innerHTML = `<strong class="text-ink">${verifica}.</strong>`;
+  document.querySelector("[data-verifica]").innerHTML = `<strong class="text-ink">${verifica}.</strong>${salvati ? " Copia salvata: non è stato possibile controllare gli aggiornamenti." : ""}`;
   $("sched-period-subtitle").textContent = `${verifica} · ${periodo}.`;
   $("data-updated-badge").textContent = verifica;
   $("data-source-note").textContent = `${periodo}. Fonte: PDF di T-Mobility S.r.l., calendario del portale ASTRAL UdR 6.`;
@@ -455,19 +455,29 @@ function apriScheda(nome) {
   if (nome === "linee") scorriTabella();
 }
 
-function chiudiModale() {
+/** Mostra la scheda e la finestra indicate dalla cronologia. */
+function applica({ scheda, modale }) {
   stato.modale = null;
   $("detail-modal").classList.add("hidden");
+  if (scheda !== stato.scheda || stato.inAlto) apriScheda(scheda);
+  stato.inAlto = false;
+  if (!dati || !modale) return;
+  if (modale.tipo === "fermata") mostraFermata(modale.valore);
+  else if (corse.some((c) => c.id === modale.valore)) {
+    stato.modale = modale.valore;
+    mostraCorsa(modale.valore);
+  }
 }
 
+const chiudiModale = () => navigazione.vai();
+
 function vaiAllaTratta(linea, verso, fermata = null) {
-  Object.assign(stato, { linea, verso, evidenziata: fermata });
-  chiudiModale();
-  apriScheda("adesso");
+  Object.assign(stato, { linea, verso, evidenziata: fermata, inAlto: true });
+  navigazione.vai();
 }
 
 const azioni = {
-  switchTab: apriScheda,
+  switchTab(v) { stato.inAlto = true; navigazione.vai({ scheda: v }); },
   closeModal: chiudiModale,
   selectMetroLine(v) { stato.linea = v; stato.evidenziata = null; aggiorna(); },
   selectMetroDir(v) { stato.verso = v; aggiorna(); },
@@ -482,8 +492,8 @@ const azioni = {
     const c = adatte.find((x) => x.linea === stato.linea && x.verso === stato.verso) ?? adatte[0];
     vaiAllaTratta(c.linea, c.verso, nome);
   },
-  openStopModal(nome) { stato.modale = null; mostraFermata(nome); },
-  openTripTrackerModal(id) { stato.modale = id; mostraCorsa(id); },
+  openStopModal(nome) { navigazione.vai({ modale: { tipo: "fermata", valore: nome } }); },
+  openTripTrackerModal(id) { navigazione.vai({ modale: { tipo: "corsa", valore: id } }); },
 };
 
 document.addEventListener("click", (e) => {
@@ -494,13 +504,17 @@ document.addEventListener("click", (e) => {
   if (!dati && azione !== "switchTab") return;
   (azioni[azione] ?? sim?.azioni[azione])?.(valore);
 });
-addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiModale(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("detail-modal").classList.contains("hidden")) chiudiModale(); });
 document.addEventListener("visibilitychange", () => { if (dati && !document.hidden) aggiorna(); });
 
-apriScheda("adesso");
+const navigazione = creaNavigazione(applica);
+apriScheda(navigazione.attuale().scheda);
+// Senza service worker l'app funziona comunque, ma solo con la rete.
+navigator.serviceWorker?.register(new URL("../sw.js", import.meta.url), { updateViaCache: "none" }).catch(console.warn);
 try {
   const [orari, bacheca] = await Promise.all([caricaOrari(), caricaAvvisi()]);
-  dati = orari;
+  dati = orari.contenuto;
+  salvati = orari.salvati;
   avvisi = bacheca;
   preparaDati();
   disegnaFisse();

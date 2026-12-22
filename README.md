@@ -20,6 +20,10 @@ Poi apri http://localhost:8000. Con `?debug=1` compare il simulatore dell'ora.
 deno test --allow-read tests/
 ```
 
+## Uso offline
+
+Dopo la prima visita l'app si apre anche senza rete, grazie a `sw.js`. Gli orari vengono sempre cercati prima in rete. Ogni nuovo file dell'app va aggiunto all'elenco in `sw.js`: un test lo controlla.
+
 ## Pubblicazione
 
 Dopo aver creato il repository su GitHub, nelle sue impostazioni:

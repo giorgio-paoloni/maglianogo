@@ -92,6 +92,7 @@ input[type="range"]::-webkit-slider-thumb {
 .flex-1 { flex: 1 1 0%; }
 .shrink-0 { flex-shrink: 0; }
 .items-start { align-items: flex-start; }
+.items-end { align-items: flex-end; }
 .items-center { align-items: center; }
 .items-stretch { align-items: stretch; }
 .justify-center { justify-content: center; }
