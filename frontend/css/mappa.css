@@ -15,6 +15,15 @@
 .mp-bus-tondo { width: 32px; height: 32px; border-radius: 9999px; border: 3px solid #FFFFFF; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
 .mp-bus-nome { margin-top: -4px; white-space: nowrap; padding: 1px 5px; border-radius: 5px; color: #FFFFFF; font-size: 10px; font-weight: 700; line-height: 1.3; }
 
+/* Capolinea e fermata di partenza */
+.mp-qui svg { display: block; width: 32px; height: 40px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
+.leaflet-tooltip.mp-nome { padding: 3px 7px; border: 1px solid #18181B; border-radius: 7px; color: #18181B; font-size: 13px; line-height: 1.25; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+.leaflet-tooltip.mp-nome::before { display: none; }
+.mp-nome strong, .mp-nome small { display: block; }
+.mp-nome small { font-size: 12px; color: #52525B; }
+.leaflet-tooltip.mp-nome-qui { border-color: #DC2626; }
+.mp-nome-qui small { color: #B91C1C; font-weight: 600; }
+
 /* Linee che si completano */
 .mp-linee { display: grid; gap: 10px; align-content: start; }
 .mp-linea { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 12px 14px; }

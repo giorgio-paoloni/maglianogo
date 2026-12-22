@@ -45,6 +45,9 @@ export function fermateDi(percorsi) {
   return [...viste.values()];
 }
 
+/** Nomi delle fermate dove i percorsi dati cominciano o finiscono. */
+export const capolineaDi = (percorsi) => new Set(percorsi.flatMap((p) => [p.fermate[0], p.fermate.at(-1)]));
+
 /** Punto [lat, lon] a una certa distanza dalla partenza. */
 export function puntoA({ punti, metri }, distanzaPercorsa) {
   const fine = metri.length - 1;

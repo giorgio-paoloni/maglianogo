@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { decodifica, fermateDi, percorsoDi, posizioneBus, preparaPercorso, puntoA } from "../js/percorsi.js";
+import { capolineaDi, decodifica, fermateDi, percorsoDi, posizioneBus, preparaPercorso, puntoA } from "../js/percorsi.js";
 
 const vicino = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-4, `${a} diverso da ${b}`));
 
@@ -32,4 +32,10 @@ Deno.test("le fermate sulla mappa sono quelle servite dai percorsi mostrati, sen
   const ritorno = { fermate: ["C", "B", "A"], paline: [[3, 3], [2, 2], [1, 2]] };
   assert.deepEqual(fermateDi([percorso]).map((f) => f.nome), ["A", "C"]);
   assert.deepEqual(fermateDi([percorso, ritorno]).map((f) => `${f.nome} ${f.punto}`), ["A 1,1", "C 3,3", "B 2,2", "A 1,2"]);
+});
+
+Deno.test("i capolinea sono la prima e l'ultima fermata dei percorsi mostrati", () => {
+  const giro = { fermate: ["C", "B", "A", "B"] };
+  assert.deepEqual([...capolineaDi([percorso])], ["A", "C"]);
+  assert.deepEqual([...capolineaDi([percorso, giro])], ["A", "C", "B"]);
 });

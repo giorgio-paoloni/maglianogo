@@ -1,8 +1,8 @@
 // Scheda "Mappa": i bus sulla mappa e le linee che si completano. Tutto è stimato dagli orari.
-import { aspetto, avanza, barraCorsa, conCodice, nomeBreve, nomeLinea, pulito, targa } from "./componenti.js";
+import { aspetto, avanza, barraCorsa, conCodice, nomeBreve, nomeCapolinea, nomeLinea, pulito, targa } from "./componenti.js";
 import { statoBus } from "./corse.js";
 import { caricaPercorsi } from "./dati.js";
-import { fermateDi, percorsoDi, posizioneBus, preparaPercorso } from "./percorsi.js";
+import { capolineaDi, fermateDi, percorsoDi, posizioneBus, preparaPercorso } from "./percorsi.js";
 
 const SFONDO = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const FONTE_SFONDO = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
@@ -21,10 +21,12 @@ async function caricaLeaflet() {
   return globalThis.L;
 }
 
-export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) {
+export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento, partenza }) {
   let dati, corse, L, mappa, disegni, ricevuti, percorsi, preparazione;
   let filtro = null; // codice della linea, oppure null per tutte
   let scelto = false; // se la linea l'ha scelta chi usa l'app, non si cambia più da sola
+  let nomi = []; // etichette sempre visibili
+  let mia; // fermata di partenza scelta nelle Partenze, messa in evidenza
   const mezzi = new Map(); // id della corsa → segnaposto
 
   const mostrata = (linea) => !filtro || filtro === linea;
@@ -43,6 +45,7 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
     sfondo.on("tileerror", () => $("mp-senza-sfondo").classList.remove("hidden"));
     sfondo.on("tileload", () => $("mp-senza-sfondo").classList.add("hidden"));
     disegni = L.featureGroup().addTo(mappa);
+    mappa.on("zoomend", disponiNomi);
     disegnaPercorsi();
     inquadra();
   }
@@ -52,22 +55,80 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
     percorsi = ricevuti.map(preparaPercorso);
     const visibili = percorsi.filter((p) => mostrata(p.linea));
     disegni.clearLayers();
+    nomi = [];
     // La linea più corta va sopra, altrimenti le altre la coprono.
     const lungo = (codice) => Math.max(...visibili.filter((p) => p.linea === codice).map((p) => p.metri.at(-1)));
     for (const p of [...visibili].sort((a, b) => lungo(b.linea) - lungo(a.linea))) {
       L.polyline(p.punti, { color: aspetto(p.linea).colore, weight: 5, opacity: 0.8, interactive: false }).addTo(disegni);
     }
-    for (const { nome, punto } of fermateDi(visibili)) {
-      L.circleMarker(punto, { radius: 6, color: "#18181B", weight: 2, fillColor: "#FFFFFF", fillOpacity: 1 })
-        .bindTooltip(pulito(nomeBreve(nome)), { direction: "top", offset: [0, -6] })
-        .on("click", () => apriFermata(nome)).addTo(disegni);
+    mia = partenza();
+    const capolinea = capolineaDi(visibili), conNome = new Set();
+    const importante = ({ nome }) => nome === mia || capolinea.has(nome);
+    // Capolinea e fermata di partenza per ultimi, così restano sopra le altre.
+    for (const f of fermateDi(visibili).sort((a, b) => importante(a) - importante(b))) disegnaFermata(f, capolinea.has(f.nome), conNome);
+    if (inquadrata !== undefined) disponiNomi();
+  }
+
+  /** I capolinea e la fermata di partenza hanno il nome sempre visibile, scritto una volta sola se le paline sono due. */
+  function disegnaFermata({ nome, punto }, capolinea, conNome) {
+    const apri = () => apriFermata(nome);
+    const cerchio = L.circleMarker(punto, capolinea
+      ? { radius: 9, color: "#FFFFFF", weight: 3, fillColor: "#18181B", fillOpacity: 1 }
+      : { radius: 6, color: "#18181B", weight: 2, fillColor: "#FFFFFF", fillOpacity: 1 }).on("click", apri).addTo(disegni);
+    const testo = pulito(nomeBreve(nome));
+    if (nome !== mia && !capolinea) return cerchio.bindTooltip(testo, { direction: "top", offset: [0, -6] });
+    if (conNome.has(nome)) return;
+    conNome.add(nome);
+    const ruolo = [nome === mia && "Parti da qui", capolinea && "Capolinea"].filter(Boolean).join(" · ");
+    let sotto = cerchio;
+    if (nome === mia) {
+      sotto = L.marker(punto, {
+        title: `${nomeBreve(nome)}: ${ruolo}`, alt: `${nomeBreve(nome)}: ${ruolo}`,
+        icon: L.divIcon({ className: "mp-qui", iconSize: [32, 40], iconAnchor: [16, 40], tooltipAnchor: [0, -26],
+          html: '<svg viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39C10 30 3 24 3 15a13 13 0 0 1 26 0c0 9-7 15-13 24z" fill="#DC2626" stroke="#FFFFFF" stroke-width="2"/><circle cx="16" cy="15" r="5" fill="#FFFFFF"/></svg>' }),
+      }).on("click", apri).addTo(disegni);
+    }
+    sotto.bindTooltip(`<strong>${pulito(nomeCapolinea(nome))}</strong><small>${ruolo}</small>`, {
+      permanent: true, direction: "right", offset: [18, 0], opacity: 1, className: `mp-nome${nome === mia ? " mp-nome-qui" : ""}`,
+    });
+    nomi[nome === mia ? "unshift" : "push"]({ etichetta: sotto.getTooltip(), segnaposto: nome === mia });
+  }
+
+  /** Ogni etichetta va dal lato in cui copre meno fermate e altre etichette e resta dentro la mappa. */
+  function disponiNomi() {
+    const area = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    const riquadro = $("mp-mappa").getBoundingClientRect();
+    const occupati = [...$("mp-mappa").querySelectorAll("path.leaflet-interactive, .leaflet-marker-icon, .leaflet-control")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return { r, peso: r.width >= 18 ? 10 : 1 }; // le fermate intermedie sono le sole che si possono coprire, se serve
+      });
+    for (const { etichetta, segnaposto } of nomi) {
+      if (!etichetta.getElement()) continue; // Leaflet la crea solo quando la mappa ha una posizione
+      const prova = ([direzione, offset]) => {
+        Object.assign(etichetta.options, { direction: direzione, offset });
+        etichetta.update();
+        let r = etichetta.getElement().getBoundingClientRect();
+        // Sopra e sotto l'etichetta può scorrere di lato per non uscire dal bordo.
+        const scarto = Math.max(0, riquadro.left + 4 - r.left) - Math.max(0, r.right - riquadro.right + 4);
+        if (scarto && offset[0] === 0) {
+          etichetta.options.offset = [scarto, offset[1]];
+          etichetta.update();
+          r = etichetta.getElement().getBoundingClientRect();
+        }
+        const fuori = r.width * r.height - area(r, riquadro);
+        return { r, costo: fuori * 10 + occupati.reduce((somma, o) => somma + area(r, o.r) * o.peso, 0) };
+      };
+      const lati = [["left", [-18, 0]], ["right", [18, 0]], ["top", [0, segnaposto ? -16 : -12]], ["bottom", [0, segnaposto ? 36 : 12]]];
+      const costi = lati.map((lato) => prova(lato).costo);
+      occupati.push({ r: prova(lati[costi.indexOf(Math.min(...costi))]).r, peso: 10 });
     }
   }
 
   let inquadrata; // linea su cui è centrata la mappa: riaprendola si conserva lo spostamento fatto a mano
   function inquadra() {
-    mappa.fitBounds(disegni.getBounds(), { padding: [14, 14], animate: false });
+    mappa.fitBounds(disegni.getBounds(), { paddingTopLeft: [18, 44], paddingBottomRight: [18, 24], animate: false });
     inquadrata = filtro;
+    disponiNomi();
   }
 
   const togliMezzi = () => { for (const [id, mezzo] of mezzi) { mezzo.remove(); mezzi.delete(id); } };
@@ -113,6 +174,7 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
   }
 
   function disegna(m) {
+    if (mappa && mia !== partenza()) disegnaPercorsi();
     const vivi = inViaggio(m);
     scrivi("mp-filtri", [[null, "Tutte"], ...dati.linee.map((l) => [l.codice, conCodice(l.codice)])].map(([codice, nome]) =>
       `<button type="button" data-azione="filtraMappa" data-valore="${pulito(codice ?? "")}" class="${filtro === codice ? "attivo" : ""}" aria-pressed="${filtro === codice}">${nome}</button>`).join(""));
@@ -164,6 +226,7 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
         await (preparazione ??= prepara());
         mappa.invalidateSize();
         if (inquadrata !== filtro) inquadra();
+        else disponiNomi();
         disegna(momento());
       } catch (errore) {
         console.warn(errore);
