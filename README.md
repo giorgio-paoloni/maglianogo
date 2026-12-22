@@ -64,7 +64,7 @@ Dopo aver creato il repository su GitHub, nelle sue impostazioni:
 1. **Pages → Source**: scegli "GitHub Actions".
 2. **Actions → General → Workflow permissions**: attiva "Allow GitHub Actions to create and approve pull requests".
 
-Da lì ogni modifica a `main` viene pubblicata, solo se i test passano.
+Da lì ogni modifica a `main` viene pubblicata, solo se i test passano. `backend/prepara_sito.sh` prepara i file e dà a ogni versione indirizzi propri, così il browser non mescola codice vecchio e nuovo.
 
 ## Aggiornare gli orari
 
