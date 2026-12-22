@@ -1,10 +1,11 @@
 // Date come stringhe "AAAA-MM-GG", orari come minuti dalla mezzanotte.
 
 const FUSO = "Europe/Rome";
-const FESTE_FISSE = new Set([
-  "01-01", "01-06", "04-25", "05-01", "06-02", "08-15",
-  "10-04", // San Francesco, di nuovo festivo dal 2026
-  "11-01", "12-08", "12-25", "12-26",
+const FESTE_FISSE = new Map([
+  ["01-01", "è Capodanno"], ["01-06", "è l'Epifania"], ["04-25", "è la Festa della Liberazione"],
+  ["05-01", "è la Festa dei lavoratori"], ["06-02", "è la Festa della Repubblica"], ["08-15", "è Ferragosto"],
+  ["10-04", "è San Francesco"], // di nuovo festivo dal 2026
+  ["11-01", "è Ognissanti"], ["12-08", "è l'Immacolata"], ["12-25", "è Natale"], ["12-26", "è Santo Stefano"],
 ]);
 
 const formato = new Intl.DateTimeFormat("en-GB", {
@@ -48,10 +49,22 @@ export function pasqua(anno) {
 export function tipoGiorno(data, eccezioni = []) {
   const eccezione = eccezioni.find((e) => e.data === data);
   if (eccezione) return eccezione.tipo;
-  const settimana = inUTC(data).getUTCDay();
-  const pasquetta = aggiungiGiorni(pasqua(Number(data.slice(0, 4))), 1);
-  if (settimana === 0 || FESTE_FISSE.has(data.slice(5)) || data === pasquetta) return "festivo";
-  return settimana === 6 ? "sabato" : "feriale";
+  if (festa(data)) return "festivo";
+  return inUTC(data).getUTCDay() === 6 ? "sabato" : "feriale";
+}
+
+/** Perché in una data non c'è servizio, es. "è Natale"; null se è un giorno normale. */
+function festa(data) {
+  const giornoDiPasqua = pasqua(Number(data.slice(0, 4)));
+  if (data === giornoDiPasqua) return "è Pasqua";
+  if (data === aggiungiGiorni(giornoDiPasqua, 1)) return "è Pasquetta";
+  return FESTE_FISSE.get(data.slice(5)) ?? (inUTC(data).getUTCDay() === 0 ? "è domenica" : null);
+}
+
+/** Motivo da mostrare in un giorno senza corse, anche quando lo decide il gestore. */
+export function motivoFermo(data, eccezioni = []) {
+  if (tipoGiorno(data, eccezioni) !== "festivo") return null;
+  return festa(data) ?? eccezioni.find((e) => e.data === data).motivo;
 }
 
 export const inVigore = (dati, data) => data >= dati.valido_dal && data <= dati.valido_al;

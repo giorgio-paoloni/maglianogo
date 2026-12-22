@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { adessoARoma, aggiungiGiorni, pasqua, scegliPeriodo, tipoGiorno } from "../js/calendario.js";
+import { adessoARoma, aggiungiGiorni, motivoFermo, pasqua, scegliPeriodo, tipoGiorno } from "../js/calendario.js";
 import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, prossimoPassaggio, statoBus, tragitto } from "../js/corse.js";
 
 // Copia fissa degli orari dal 16/12/2026: la logica si prova anche quando quelli veri cambiano.
@@ -112,4 +112,23 @@ Deno.test("orari non presenti o non verificati non vengono usati", () => {
   const prossimo = { ...dati, valido_dal: "2027-02-01", valido_al: null, verificato_il: null };
   const p = scegliPeriodo({ ...dati, prossimo }, "2027-02-01");
   assert.deepEqual([p.attivo.valido_dal, p.successivo], ["2026-12-16", null]);
+});
+
+Deno.test("nei giorni senza corse si dice il motivo", () => {
+  const motivi = { "2026-12-25": "è Natale", "2026-12-26": "è Santo Stefano", "2026-12-27": "è domenica", "2027-01-01": "è Capodanno",
+    "2027-01-06": "è l'Epifania", "2027-03-28": "è Pasqua", "2027-03-29": "è Pasquetta", "2026-12-22": null, "2026-12-24": null };
+  for (const [data, motivo] of Object.entries(motivi)) {
+    assert.equal(motivoFermo(data, dati.eccezioni), motivo, data);
+    assert.equal(tipoGiorno(data, dati.eccezioni) === "festivo", motivo !== null, data);
+  }
+  assert.equal(motivoFermo("2027-01-12", [{ data: "2027-01-12", tipo: "festivo", motivo: "sciopero" }]), "sciopero");
+});
+
+Deno.test("a Natale nessuna corsa risulta in partenza, a nessuna ora", () => {
+  for (let min = 0; min < 1440; min += 5) {
+    for (const l of dati.linee) for (const d of l.direzioni) {
+      const p = prossimaCorsa(dati, d, { data: "2026-12-25", minuti: min });
+      assert.equal(p.data, "2026-12-28", `${l.codice} ${min}`);
+    }
+  }
 });

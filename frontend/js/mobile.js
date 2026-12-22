@@ -108,7 +108,7 @@ export function creaMobile({ scrivi, aggiorna }) {
 
   function disegnaPartenze(m) {
     const eccezione = dati.eccezioni.find((e) => e.data === m.data);
-    scrivi("m-giorno", m.tipo === "festivo" ? "<strong>Oggi non ci sono corse:</strong> è domenica o festivo."
+    scrivi("m-giorno", m.tipo === "festivo" ? `<strong>Oggi non passano autobus: ${pulito(m.fermo)}.</strong>`
       : eccezione ? `<strong>Oggi vale l'orario del ${pulito(eccezione.tipo)}</strong> (${pulito(eccezione.motivo)}).`
       : m.tipo === "sabato" ? "<strong>Oggi vale l'orario del sabato.</strong>" : "");
     $("m-giorno").classList.toggle("hidden", !$("m-giorno").innerHTML);
@@ -166,11 +166,12 @@ export function creaMobile({ scrivi, aggiorna }) {
         <button type="button" data-azione="selectScheduleType" data-valore="feriale" ${scelto(stato.tipoTab === "feriale")}>Lun–Ven</button>
         <button type="button" data-azione="selectScheduleType" data-valore="sabato" ${scelto(stato.tipoTab === "sabato")}>Sabato</button>
       </div>
-      <p class="m-nota">${m.tipo === "festivo" ? "Oggi non ci sono corse: è domenica o festivo."
-        : m.tipo === "scaduto" ? "Questi orari non sono validi per oggi."
-        : oggi ? "È l'orario valido oggi." : `Oggi vale l'orario ${m.tipo === "sabato" ? "del sabato" : "dal lunedì al venerdì"}.`}</p>
+      ${oggi ? '<p class="m-nota">È l\'orario valido oggi.</p>' : `<div class="m-giorno m-avviso">${
+        m.fermo ? `<strong>Oggi non passano autobus: ${pulito(m.fermo)}.</strong> Qui sotto gli orari degli altri giorni.`
+        : m.tipo === "scaduto" ? "<strong>Questi orari non sono validi per oggi.</strong>"
+        : `<strong>Oggi non vale questo orario:</strong> vale quello ${m.tipo === "sabato" ? "del sabato" : "dal lunedì al venerdì"}.`}</div>`}
       <h3 class="m-titolo">Da ${pulito(nomeBreve(elenco[0].direzione.da))} a ${pulito(nomeBreve(elenco[0].direzione.a))}</h3>
-      <div class="m-lista">${elenco.map((c) => riga(viaggio(c), { mostraLinea: false })).join("")}</div>
+      <div class="m-lista${oggi ? "" : " m-spenta"}">${elenco.map((c) => riga(viaggio(c), { mostraLinea: false })).join("")}</div>
       <p class="m-nota">Tocca una corsa per vedere tutte le fermate. La domenica e nei festivi non ci sono corse; in alcuni giorni di vacanza vale l'orario del sabato.</p>`);
   }
 

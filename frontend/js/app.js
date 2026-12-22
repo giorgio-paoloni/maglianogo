@@ -1,4 +1,4 @@
-import { adessoARoma, aggiungiGiorni, formattaData, inVigore, scegliPeriodo, tipoGiorno } from "./calendario.js";
+import { adessoARoma, aggiungiGiorni, formattaData, inVigore, motivoFermo, scegliPeriodo, tipoGiorno } from "./calendario.js";
 import { passaggi, prossimaCorsa, prossimoPassaggio, statoBus } from "./corse.js";
 import { ASPETTO, attesa, barra, inTesto, linkTreni, nomeBreve, nomeEsteso, pulito, STAZIONE, targa, tratta } from "./componenti.js";
 import { caricaAvvisi, caricaOrari } from "./dati.js";
@@ -60,9 +60,10 @@ const trovaCorsa = (id) => corse.find((c) => c.id === id) ?? successivo?.corse.f
 
 /** Momento mostrato, reale o simulato. `tipo` è "scaduto" fuori dal periodo di validità. */
 function momento() {
-  if (sim?.attivo) return { minuti: sim.minuti, tipo: sim.tipo, data: null };
+  if (sim?.attivo) return { minuti: sim.minuti, tipo: sim.tipo, data: null, fermo: sim.tipo === "festivo" ? "è un giorno festivo" : null };
   const ora = adessoARoma();
-  return { ...ora, tipo: inVigore(dati, ora.data) ? tipoGiorno(ora.data, dati.eccezioni) : "scaduto" };
+  if (!inVigore(dati, ora.data)) return { ...ora, tipo: "scaduto", fermo: null };
+  return { ...ora, tipo: tipoGiorno(ora.data, dati.eccezioni), fermo: motivoFermo(ora.data, dati.eccezioni) };
 }
 
 const corseDi = (linea, verso, tipo) => corse.filter((c) => c.linea === linea && c.verso === verso && c.tipo === tipo);
@@ -154,7 +155,7 @@ function disegnaTratta(m) {
     testo = "Orario non più valido: verifica sul sito del gestore";
   } else if (m.tipo === "festivo") {
     punto = "bg-amber-500";
-    testo = `Oggi nessuna corsa (festivo)${riparte ? ` · Si riparte ${riparte}` : ""}`;
+    testo = `Oggi non passano autobus: ${m.fermo}${riparte ? ` · Si riparte ${riparte}` : ""}`;
   } else if (vivo) {
     punto = "bg-live live-dot";
     testo = `Stima in transito: ${nomeBreve(vivo.da.fermata)} → ${nomeBreve(vivo.a.fermata)} (~${vivo.attesa} min)`
@@ -203,7 +204,7 @@ function disegnaGiorno(m) {
   const base = "rounded-xl border p-3.5 text-xs leading-relaxed";
   if (m.tipo === "festivo") {
     el.className = `${base} border-amber-300 bg-amber-50 text-amber-950`;
-    el.innerHTML = "<strong>Giorno festivo / domenica:</strong> le linee TU257, TU255 e TU256 non sono attive la domenica e nei festivi.";
+    el.innerHTML = `<strong>Oggi non passano autobus: ${pulito(m.fermo)}.</strong> Le linee TU257, TU255 e TU256 non sono attive la domenica e nei festivi.`;
   } else if (eccezione) {
     el.className = `${base} border-amber-300 bg-amber-50 text-amber-950`;
     el.innerHTML = `<strong>Oggi vale l'orario del ${pulito(eccezione.tipo)}</strong> (${pulito(eccezione.motivo)}). Le corse mostrate ne tengono già conto.`;
@@ -219,7 +220,7 @@ function disegnaBus(m) {
   $("active-bus-count").textContent = `${vivi.length} ${vivi.length === 1 ? "previsto" : "previsti"}`;
   const riquadro = (html) => `<div class="bg-surface border border-hairline rounded-xl p-4 text-xs text-muted">${html}</div>`;
   if (m.tipo === "scaduto") return scrivi("active-buses-container", riquadro("Gli orari salvati non sono validi per oggi."));
-  if (m.tipo === "festivo") return scrivi("active-buses-container", riquadro('Nessun bus programmato oggi (giorno festivo). Puoi vedere gli orari nella scheda <strong class="text-ink">Linee</strong>.'));
+  if (m.tipo === "festivo") return scrivi("active-buses-container", riquadro('Oggi non passano autobus. Puoi vedere gli orari nella scheda <strong class="text-ink">Linee</strong>.'));
   if (vivi.length === 0) {
     const c = future(oggi, m)[0];
     if (!c) return scrivi("active-buses-container", riquadro("Corse programmate terminate per oggi."));
@@ -268,7 +269,7 @@ function disegnaFermate(m) {
         </div>
         <span class="font-semibold tabular shrink-0 ${p.min - m.minuti <= 15 ? "text-emerald-700" : "text-ink"}">${attesa(p.min - m.minuti)}</span>
       </div>`).join("");
-    const vuoto = m.tipo === "festivo" ? "Nessuna corsa nei giorni festivi."
+    const vuoto = m.tipo === "festivo" ? `Oggi non passano autobus: ${pulito(m.fermo)}.`
       : m.tipo === "scaduto" ? "Orario non più valido." : "Nessun'altra partenza indicativa oggi.";
     return `<div data-azione="openStopModal" data-valore="${pulito(f.nome)}" class="bg-surface border border-hairline hover:border-zinc-400 rounded-xl p-3.5 cursor-pointer transition space-y-1.5">
       <div class="flex items-start justify-between gap-2">
@@ -317,9 +318,10 @@ function mostraFermata(nome) {
     <p class="text-[11px] text-muted truncate">${pulito(nomeEsteso(nome))} · Orari indicativi</p>`,
   `<button type="button" data-azione="focusStopInMetro" data-valore="${pulito(nome)}" class="solo-desktop w-full py-2 px-3 rounded-lg bg-active text-white text-xs font-semibold hover:bg-zinc-800 transition">Vedi sulla tratta</button>
     ${nome === STAZIONE ? `<div class="rounded-xl border border-hairline bg-canvas px-3 py-2">${linkTreni("")}</div>` : ""}
+    ${m.fermo ? `<div class="rounded-xl border border-amber-300 bg-amber-50 text-amber-950 p-3 text-xs"><strong>Oggi non passano autobus: ${pulito(m.fermo)}.</strong> Qui sotto gli orari degli altri giorni.</div>` : ""}
     <div>
       <p class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Tutti i passaggi, orario ${tipo} (${passa.length})</p>
-      <div>${passa.map(({ c, p, arrivo }) => `<div class="flex items-center justify-between py-2 border-b border-hairline/70 last:border-0 text-xs ${m.tipo === tipo && p.min < Math.floor(m.minuti) ? "opacity-45" : ""}">
+      <div>${passa.map(({ c, p, arrivo }) => `<div class="flex items-center justify-between py-2 border-b border-hairline/70 last:border-0 text-xs ${m.fermo || (m.tipo === tipo && p.min < Math.floor(m.minuti)) ? "opacity-45" : ""}">
         <div class="flex items-center gap-2.5 min-w-0"><span class="font-bold tabular text-ink w-11 shrink-0">${p.ora}</span>${targa(c.linea, true)}<span class="text-muted truncate">${pulito(c.nome)}${arrivo ? " (Arrivo)" : ""}</span></div>
       </div>`).join("")}</div>
     </div>`);
@@ -345,7 +347,10 @@ function mostraCorsa({ id, sali, scendi, data }) {
     : `<div class="rounded-xl bg-canvas border border-hairline p-3 text-xs text-muted">${data ? `Corsa di <strong class="text-ink">${formattaData(data, { weekday: "long", day: "numeric", month: "long" })}</strong>.`
       : corsa.tipo === m.tipo && corsa.inizio > m.minuti
       ? `Non ancora partito: parte alle <strong class="text-ink">${corsa.orari[0]}</strong> da ${pulito(nomeBreve(corsa.passaggi[0].fermata))}.`
-      : "Questa corsa non è in viaggio adesso."}</div>`;
+      : corsa.tipo === m.tipo ? "Per oggi questa corsa è già terminata."
+      : m.fermo ? `<strong class="text-ink">Oggi questa corsa non passa:</strong> ${pulito(m.fermo)}.`
+      : m.tipo === "scaduto" ? "Questi orari non sono validi per oggi."
+      : `<strong class="text-ink">Oggi questa corsa non è prevista:</strong> vale l'orario ${m.tipo === "sabato" ? "del sabato" : "dal lunedì al venerdì"}.`}</div>`;
   apriModale(`<div class="flex items-center gap-2">${targa(corsa.linea)}<h3 class="text-sm font-bold text-ink truncate">${pulito(corsa.nome)}</h3></div>
     <p class="text-[11px] text-muted mt-0.5">Avanzamento stimato su orario programmato (non GPS)</p>`,
   `${fascia}<div class="pt-1">${tratta({
@@ -378,7 +383,7 @@ function disegnaTabella(m) {
   $("sched-table-subtitle").textContent = `${stato.lineaTab} · ${elenco[0].nome} · ${TIPI[stato.tipoTab]} (${elenco.length} ${elenco.length === 1 ? "corsa" : "corse"})`;
 
   const [aspetto, testo] = m.tipo === "scaduto" ? ["border-red-200 bg-red-50 text-red-900", "Orario non più valido"]
-    : m.tipo === "festivo" ? ["border-amber-300 bg-amber-50 text-amber-950", "Festivo · Servizio non attivo oggi"]
+    : m.tipo === "festivo" ? ["border-amber-300 bg-amber-50 text-amber-950", `Oggi non passano autobus: ${m.fermo}`]
     : !eOggi ? ["border-hairline bg-surface text-muted", `Oggi vale l'orario ${m.tipo === "sabato" ? "del sabato" : "feriale"}`]
     : vive.size ? ["border-emerald-200 bg-emerald-50 text-emerald-800", `${[...vive].map((c) => `Corsa ${numero(c)}`).join(" e ")} in transito ora (stima)`]
     : prossima ? ["border-hairline bg-surface text-ink", `Prossima: Corsa ${numero(prossima)} alle ${prossima.orari[0]} (${attesa(prossima.inizio - m.minuti)})`]

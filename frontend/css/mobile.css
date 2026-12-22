@@ -57,6 +57,10 @@ body.modale-aperta { overflow: hidden; }
 .m-orari { display: flex; align-items: baseline; gap: 8px; font-size: 17px; color: #52525B; }
 .m-orari strong { font-size: 20px; color: #111315; }
 .m-dettagli { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #52525B; }
+/* Orari che oggi non valgono */
+.m-avviso { margin-top: 12px; }
+.m-spenta { background: transparent; }
+.m-spenta .m-orari, .m-spenta .m-orari strong { color: #71717A; font-weight: 500; }
 .m-nota { font-size: 14px; line-height: 1.45; color: #52525B; margin: 8px 4px; }
 .m-passate { margin-top: 12px; }
 .m-passate summary { min-height: 44px; display: flex; align-items: center; padding: 0 4px; font-size: 15px; font-weight: 600; color: #52525B; cursor: pointer; }
