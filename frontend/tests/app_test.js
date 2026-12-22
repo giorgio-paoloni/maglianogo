@@ -52,3 +52,9 @@ Deno.test("dopo un ricaricamento resta la scheda ma non la finestra", () => {
   assert.deepEqual(prova({ scheda: "linee", modale: null }).voci[0], { scheda: "linee", modale: null });
   assert.equal(prova({ scheda: "adesso", modale }).voci[0].modale, null);
 });
+
+Deno.test("nel codice non ci sono orari", () => {
+  for (const f of ["index.html", ...[...Deno.readDirSync(new URL("js", radice))].map((f) => `js/${f.name}`)]) {
+    assert.doesNotMatch(Deno.readTextFileSync(new URL(f, radice)), /\b\d{1,2}:[0-5]\d\b(?!Z)/, f);
+  }
+});

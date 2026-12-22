@@ -15,8 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: denoland/setup-deno@v2
-      - run: deno test --allow-read tests/
-      - run: python3 -m unittest discover -s tests -p "*_test.py"
+      - run: deno test --allow-read frontend/ backend/
+      - run: python3 -m unittest discover -s backend/tests -p "*_test.py"
 
   pubblica:
     needs: test
@@ -34,10 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
-      # Si pubblica solo ciò che serve all'app.
+      # Si pubblica solo il frontend, senza i suoi test.
       # La versione nel service worker fa scaricare agli utenti l'app aggiornata.
       - run: |
-          mkdir _site && cp -r index.html sw.js manifest.webmanifest css js data icone _site/
+          cp -r frontend _site && rm -r _site/tests
           sed -i "s/const VERSIONE = \"sviluppo\"/const VERSIONE = \"$GITHUB_SHA\"/" _site/sw.js
           grep -q "$GITHUB_SHA" _site/sw.js
       - uses: actions/upload-pages-artifact@v5

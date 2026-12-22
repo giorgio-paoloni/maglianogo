@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
-import { inMinuti } from "../js/corse.js";
+
+// Controlla gli orari prodotti dal backend prima che arrivino all'app.
+const inMinuti = (ora) => Number(ora.slice(0, 2)) * 60 + Number(ora.slice(3));
 
 const leggi = (p) => Deno.readTextFileSync(new URL(p, import.meta.url));
-const dati = JSON.parse(leggi("../data/orari.json"));
+const dati = JSON.parse(leggi("../../frontend/data/orari.json"));
 const trova = (codice) => dati.linee.find((l) => l.codice === codice);
 
 // Le trascrizioni qui sotto valgono solo per i PDF da cui sono state fatte:
 // con un PDF nuovo questi test vengono saltati finché non li si aggiorna.
-const diProva = JSON.parse(leggi("./orari_di_prova.json"));
+const diProva = JSON.parse(leggi("../../frontend/tests/orari_di_prova.json"));
 const ignore = (codice) => trova(codice).fonte.sha256 !== diProva.linee.find((l) => l.codice === codice).fonte.sha256;
 
 // Corse giornaliere sul portale ASTRAL (22/12/2026)
@@ -54,7 +56,7 @@ for (const [nome, p] of [["in vigore", dati], ["prossimi", dati.prossimo]]) {
 
   Deno.test(`${nome}: date e fonti sono presenti e i PDF non sono cambiati`, async () => {
     for (const c of ["valido_dal", "valido_al", "verificato_il"]) {
-      assert.match(p[c] ?? "", /^\d{4}-\d\d-\d\d$/, `${c} in data/orari.json va compilato dopo la verifica`);
+      assert.match(p[c] ?? "", /^\d{4}-\d\d-\d\d$/, `${c} in frontend/data/orari.json va compilato dopo la verifica`);
     }
     assert.ok(p.valido_dal < p.valido_al);
     for (const l of p.linee) {
@@ -97,10 +99,4 @@ Deno.test({ name: "TU255 coincide con la trascrizione indipendente del brief", i
   assert.deepEqual(righe(andata, "feriale"), [
     "Madonna Grande 14:10 15:25", "Ospedale 14:11 15:26", "Berardelli 14:16 15:31",
     "Chiorano 14:23 15:38", "Casa Cantoniera 14:30 15:45", "Borghetto Stazione FS 14:40 15:55"]);
-});
-
-Deno.test("nel codice non ci sono orari", () => {
-  for (const f of ["../index.html", ...["app", "calendario", "corse", "componenti", "dati", "mobile", "navigazione", "simulatore"].map((n) => `../js/${n}.js`)]) {
-    assert.doesNotMatch(leggi(f), /\b\d{1,2}:[0-5]\d\b(?!Z)/, f);
-  }
 });

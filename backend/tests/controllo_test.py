@@ -1,4 +1,4 @@
-"""Test del controllo quotidiano: python -m unittest discover -s tests -p "*_test.py"
+"""Test del controllo quotidiano: python -m unittest discover -s backend/tests -p "*_test.py"
 
 Rete e lettura dei PDF sono finte: si prova cosa succede ai file in ogni caso.
 """
@@ -12,11 +12,11 @@ from pathlib import Path
 from unittest import mock
 
 RADICE = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RADICE / "strumenti"))
+sys.path.insert(0, str(RADICE))
 import controlla_fonti as c  # noqa: E402
 import estrai_orari as e  # noqa: E402
 
-BASE = json.loads((RADICE / "tests" / "orari_di_prova.json").read_text(encoding="utf-8"))
+BASE = json.loads((RADICE.parent / "frontend" / "tests" / "orari_di_prova.json").read_text(encoding="utf-8"))
 SITO = "https://www.tmobility.biz/wp-content/uploads/2027/01/"
 OGGI = "2027-01-20"
 

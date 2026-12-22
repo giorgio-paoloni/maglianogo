@@ -1,6 +1,6 @@
 """Controlla se il gestore ha pubblicato nuovi PDF e, se sì, prepara gli orari.
 
-Uso, dalla cartella del progetto:  python strumenti/controlla_fonti.py [riepilogo.md]
+Uso, dalla cartella del progetto:  python backend/controlla_fonti.py [riepilogo.md]
 Non cambia nulla se i PDF sono gli stessi o se qualcosa non torna. Gli orari che
 valgono da un giorno futuro vanno in "prossimo", accanto a quelli in vigore, e
 l'app passa a quelli da sola. "valido_al" e "verificato_il" restano vuoti: finché
@@ -151,12 +151,12 @@ def riepilogo(dati, nuovo, righe):
     testo += righe or ["Orari e fermate sono identici: è cambiato solo il file PDF."]
     testo += ["", "## PDF", ""] + [f"- {l['codice']}: {l['fonte']['url']}" for l in nuovo["linee"]]
     if righe:
-        dove = 'nel blocco `"prossimo"` di `data/orari.json`' if futuro else "in `data/orari.json`"
+        dove = 'nel blocco `"prossimo"` di `frontend/data/orari.json`' if futuro else "in `frontend/data/orari.json`"
         testo += ["", "## Da fare prima di unire", "",
                   "- [ ] Confrontare le corse qui sopra con i PDF",
                   "- [ ] Controllare il calendario su https://udr6.astralspa.it",
                   f"- [ ] Compilare `valido_al` e `verificato_il` e aggiornare `eccezioni` {dove}",
-                  "- [ ] Aggiornare `data/avvisi.json`, se serve",
+                  "- [ ] Aggiornare `frontend/data/avvisi.json`, se serve",
                   "",
                   f"Si può unire appena verificata: fino al giorno prima restano gli orari attuali, dal `{nuovo['valido_dal']}` "
                   "l'app passa da sola a questi." if futuro else
@@ -175,7 +175,7 @@ def main():
     orari = json.loads(ORARI.read_text(encoding="utf-8"))
     ultimo = orari.get("prossimo") or orari
     if not ultimo["valido_al"]:
-        errore("data/orari.json contiene un aggiornamento ancora da verificare")
+        errore("frontend/data/orari.json contiene un aggiornamento ancora da verificare")
     oggi = datetime.date.today().isoformat()
     with tempfile.TemporaryDirectory() as cartella:
         esito = controlla(orari, Path(cartella), oggi)

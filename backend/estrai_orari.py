@@ -1,10 +1,10 @@
-"""Estrae gli orari dai PDF ufficiali in fonti/ e aggiorna data/orari.json.
+"""Estrae gli orari dai PDF ufficiali in backend/fonti/ e aggiorna frontend/data/orari.json.
 
-Uso, dalla cartella del progetto:  python strumenti/estrai_orari.py
+Uso, dalla cartella del progetto:  python backend/estrai_orari.py
 Richiede pdftotext (Xpdf, incluso in Git per Windows) nel PATH. Se una riga non
 è riconosciuta si ferma: non completa né corregge mai un orario. Le fermate con
 "-" diventano null. Scadenza, eccezioni e data di verifica non stanno nei PDF:
-si modificano a mano in data/orari.json e qui vengono conservate.
+si modificano a mano in frontend/data/orari.json e qui vengono conservate.
 """
 import hashlib
 import json
@@ -13,8 +13,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-RADICE = Path(__file__).resolve().parent.parent
-ORARI = RADICE / "data" / "orari.json"
+RADICE = Path(__file__).resolve().parent
+# Unico punto di contatto con il frontend, che legge questo file e non sa come nasce.
+ORARI = RADICE.parent / "frontend" / "data" / "orari.json"
 
 ORA = r"(?:\d{1,2}:\d{2}|[-–])"
 RIGA = re.compile(rf"^(.+?)((?:\s+{ORA})+)$")
