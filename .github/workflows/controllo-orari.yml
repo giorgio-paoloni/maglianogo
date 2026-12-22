@@ -1,4 +1,4 @@
-name: Controllo orari
+name: Aggiornamento orari
 
 on:
   schedule:
@@ -7,14 +7,14 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
   issues: write
+  actions: write
 
 concurrency:
   group: controllo-orari
 
 jobs:
-  controlla:
+  bus:
     # Windows perché il suo Git include lo stesso pdftotext (Xpdf) usato in locale.
     runs-on: windows-latest
     timeout-minutes: 15
@@ -28,44 +28,43 @@ jobs:
       - uses: actions/checkout@v7
       - uses: denoland/setup-deno@v2
 
-      - name: Verifica che l'estrazione dia gli orari già approvati
-        run: |
-          python backend/estrai_orari.py
-          git diff --exit-code frontend/data/orari.json
+      - name: Legge il portale ASTRAL e lo confronta con i PDF
+        id: dati
+        run: python backend/aggiorna.py --riepilogo "$RUNNER_TEMP/riepilogo.md" 2>&1 | tee "$RUNNER_TEMP/esito.txt"
 
-      - name: Controlla i PDF del gestore
-        id: fonti
-        run: python backend/controlla_fonti.py "$RUNNER_TEMP/riepilogo.md"
-
-      - name: Prepara la modifica da approvare
-        if: steps.fonti.outputs.cambiato == 'true'
-        env:
-          RAMO: ${{ steps.fonti.outputs.ramo }}
+      - name: Prova i dati nuovi
+        if: steps.dati.outputs.cambiato == 'true'
         run: |
-          if [ -n "$(gh pr list --head "$RAMO" --state all --json number --jq '.[].number')" ]; then
-            echo "Questo aggiornamento è già stato proposto."
-            exit 0
-          fi
-          {
-            echo; echo "## Test automatici"; echo; echo '```'
-            NO_COLOR=1 deno test --allow-read frontend/ backend/ 2>&1 | grep -E '\.\.\. |passed' || true
-            echo '```'
-          } >> "$RUNNER_TEMP/riepilogo.md"
+          NO_COLOR=1 deno test --allow-read frontend/ backend/ 2>&1 | tee -a "$RUNNER_TEMP/esito.txt"
+          python -m unittest discover -s backend/tests -p "*_test.py"
+
+      - name: Pubblica
+        if: steps.dati.outputs.cambiato == 'true'
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$RAMO"
-          git add -A backend/fonti frontend/data
-          git commit -m "Nuovi orari dal gestore, da verificare"
-          git push --force origin "$RAMO"
-          gh pr create --base main --head "$RAMO" --title "Nuovi orari dal gestore, da verificare" --body-file "$RUNNER_TEMP/riepilogo.md"
+          git add frontend/data
+          { echo "Orari aggiornati in automatico"; echo; cat "$RUNNER_TEMP/riepilogo.md"; } | git commit -F -
+          git push origin HEAD:main
+          # Un push fatto da qui non avvia da solo la pubblicazione.
+          gh workflow run pubblica.yml --ref main
+
+      - name: Segnala se qualcosa non torna
+        if: failure()
+        run: |
+          TITOLO="Aggiornamento automatico degli orari fermo"
+          if [ -z "$(gh issue list --state open --limit 200 --json title --jq '.[].title' | grep -Fx "$TITOLO")" ]; then
+            { echo "L'app continua a usare gli ultimi orari validi. Motivo:"; echo; echo '```'; tail -n 25 "$RUNNER_TEMP/esito.txt"; echo '```'; } > "$RUNNER_TEMP/segnalazione.md"
+            gh issue create --title "$TITOLO" --body-file "$RUNNER_TEMP/segnalazione.md"
+          fi
 
       - name: Avvisa se gli orari stanno per scadere
-        if: steps.fonti.outputs.scadenza != ''
+        if: steps.dati.outputs.scadenza != ''
         env:
-          TITOLO: Orari in scadenza il ${{ steps.fonti.outputs.scadenza }}
+          TITOLO: Orari in scadenza il ${{ steps.dati.outputs.scadenza }}
         run: |
           if [ -z "$(gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -Fx "$TITOLO")" ]; then
-            gh issue create --title "$TITOLO" --body "Il gestore non ha pubblicato nuovi PDF. Controlla su https://udr6.astralspa.it se gli orari proseguono: in quel caso aggiorna valido_al, verificato_il ed eccezioni in frontend/data/orari.json. Dopo la scadenza l'app smette di proporre corse."
+            gh issue create --title "$TITOLO" --body "Sul portale ASTRAL non ci sono ancora orari per i giorni successivi. Appena compaiono l'app si aggiorna da sola; dopo la scadenza smette di proporre corse."
           fi
 
   # RFI rifiuta le richieste che partono da GitHub: qui si ricorda solo di rileggere l'orario prima che scada.

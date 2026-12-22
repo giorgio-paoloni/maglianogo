@@ -195,7 +195,7 @@ function disegnaFisse() {
   const verifica = `Orari verificati il ${breve(dati.verificato_il)}`;
   const nota = `<strong class="text-ink">${verifica}.</strong>${salvati ? " Copia salvata: non è stato possibile controllare gli aggiornamenti." : ""}`;
   for (const el of document.querySelectorAll("[data-verifica]")) el.innerHTML = nota;
-  $("data-source-note").textContent = `${periodo}. Fonte: PDF di T-Mobility S.r.l., calendario del portale ASTRAL UdR 6.`;
+  $("data-source-note").textContent = `${periodo}. Fonte: portale ASTRAL UdR 6${dati.confronto_pdf ? ", confrontato con i PDF di T-Mobility S.r.l." : ""}`;
   $("fonti-list").innerHTML = `Orari usati: ${dati.linee.map((l) => `<a href="${pulito(l.fonte.url)}" target="_blank" rel="noopener noreferrer">PDF ${pulito(l.nome)} (${pulito(l.codice)}) ↗</a>`).join(" · ")}`;
 }
 

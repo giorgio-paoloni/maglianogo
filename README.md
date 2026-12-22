@@ -9,15 +9,14 @@ Progetto indipendente, **non affiliato** al Comune di Magliano Sabina, ad ASTRAL
 | Cartella | Cosa contiene | Dove gira |
 |---|---|---|
 | `frontend/` | L'app: pagina, stile, logica, icone e `data/` con orari e avvisi | Nel browser; è l'unica parte pubblicata |
-| `backend/` | Gli script che leggono i PDF del gestore, e i PDF in `fonti/` | Su GitHub ogni mattina, oppure a mano |
+| `backend/` | Gli script che leggono le fonti ufficiali e preparano i dati | Su GitHub ogni mattina, oppure a mano |
 
 Il punto di contatto è `frontend/data/`: il backend prepara i file, il frontend applica quello che trova. Il frontend non usa nulla di `backend/` e non contiene orari, colori, nomi di linee o fermate.
 
 | Per cambiare | Modifica | Poi esegui |
 |---|---|---|
-| Orari | PDF del gestore (vedi "Aggiornare gli orari") | `python backend/controlla_fonti.py` |
+| Orari, fermate e percorsi | Niente: si aggiornano da soli | `python backend/aggiorna.py`, per farlo subito |
 | Colori, descrizioni e nomi di linee e fermate | `backend/fonti/linee.json` | `python backend/prepara_dati.py` |
-| Fermate e percorsi sulla mappa | `backend/fonti/fermate.json`, `percorsi.json` | `python backend/prepara_dati.py` |
 | Treni della stazione | Quadro orario RFI (vedi "Treni") | `python backend/estrai_treni.py` |
 | Avvisi | `frontend/data/avvisi.json` | – |
 
@@ -52,18 +51,13 @@ Nome e icona stanno in `frontend/manifest.webmanifest` (Android) e in `frontend/
 
 ## Fermata più vicina
 
-Le coordinate delle paline stanno in `backend/fonti/fermate.json`, prese dalla mappa ufficiale ASTRAL. `python backend/prepara_dati.py` ne ricava `frontend/data/fermate.json`, che è quello che usa l'app. Se un nuovo orario aggiunge una fermata senza coordinate i test lo segnalano. La posizione di chi usa l'app si legge solo se la si attiva, anche alle aperture successive finché non la si disattiva, e non lascia il dispositivo: si salva solo la scelta di usarla.
+Le coordinate delle paline vengono dalla mappa ufficiale ASTRAL. La posizione di chi usa l'app si legge solo se la si attiva, anche alle aperture successive finché non la si disattiva, e non lascia il dispositivo: si salva solo la scelta di usarla.
 
 ## Mappa
 
 La scheda Mappa mostra i bus in viaggio lungo la strada e le linee che si completano. **Le posizioni sono stimate dagli orari, non GPS**: tra due fermate il bus avanza a velocità costante.
 
-I percorsi stradali vengono dalla mappa ufficiale ASTRAL. Se un nuovo orario cambia le fermate servite i test lo segnalano; per aggiornarli salva https://udr6.astralspa.it/ dal browser come `pagina.html` e lancia:
-
-```
-python backend/importa_percorsi.py pagina.html
-python backend/prepara_dati.py
-```
+I percorsi stradali vengono dalla mappa ufficiale ASTRAL.
 
 La mappa usa [Leaflet](https://leafletjs.com) 1.9.4, incluso in `frontend/lib/` (licenza BSD-2), con lo sfondo di [OpenStreetMap](https://www.openstreetmap.org/copyright), che richiede la rete.
 
@@ -80,25 +74,21 @@ Partenze e arrivi della stazione vengono dal quadro orario ufficiale RFI. `pytho
 Dopo aver creato il repository su GitHub, nelle sue impostazioni:
 
 1. **Pages → Source**: scegli "GitHub Actions".
-2. **Actions → General → Workflow permissions**: attiva "Allow GitHub Actions to create and approve pull requests".
 
 Da lì ogni modifica a `main` viene pubblicata, solo se i test passano. `backend/prepara_sito.sh` prepara i file e dà a ogni versione indirizzi propri, così il browser non mescola codice vecchio e nuovo.
 
-## Aggiornare gli orari
+## Aggiornamento automatico
 
-Ogni mattina [un controllo](.github/workflows/controllo-orari.yml) confronta i PDF con quelli del [gestore](https://www.tmobility.biz/servizi/trasporto-pubblico-locale/). Se gli orari cambiano prepara una pull request con le differenze e le cose da verificare; finché `valido_al` e `verificato_il` sono vuoti i test falliscono apposta.
+Ogni mattina [un controllo](.github/workflows/controllo-orari.yml) lancia `python backend/aggiorna.py`, che:
 
-Se i nuovi orari partono da un giorno futuro finiscono nel blocco `prossimo` di `frontend/data/orari.json`, accanto a quelli in vigore. Una volta verificati e uniti, l'app annuncia il cambio in bacheca e passa ai nuovi orari da sola il giorno giusto. I `prossimo` non verificati vengono ignorati.
+1. legge dal [portale ASTRAL](https://udr6.astralspa.it) le linee del comune: corse, giorni in cui valgono, scadenza, fermate e percorsi;
+2. confronta ogni corsa con i PDF di [T-Mobility](https://www.tmobility.biz/servizi/trasporto-pubblico-locale/);
+3. se c'è una novità esegue i test, salva i dati e pubblica il sito.
 
-Negli ultimi 14 giorni di validità, senza nuovi PDF, apre una segnalazione. Se la pagina o i PDF non sono riconosciuti il controllo fallisce e non cambia nulla.
+Orari futuri, giorni con orario del sabato, proroghe, fermate nuove o tolte e linee nuove tra Magliano e la stazione entrano da soli. I nuovi orari futuri vanno nel blocco `prossimo` e l'app ci passa il giorno giusto.
 
-Il controllo guarda solo i PDF: le variazioni sul [portale ASTRAL](https://udr6.astralspa.it) vanno seguite a mano. Nei repository pubblici GitHub sospende i controlli programmati dopo 60 giorni senza attività: si riattivano dalla scheda Actions.
+**Si ferma senza cambiare nulla**, e apre una segnalazione su GitHub, se: portale e PDF non concordano, il portale cambia formato, sparisce una linea, le corse di una linea si dimezzano, mancano troppi giorni, un giorno ha un orario che non è né feriale né sabato, o un test fallisce. Se invece è solo un PDF a non essere leggibile si usa il portale e l'app lo dice, in Info.
 
-A mano:
+`backend/fonti/modello.json` elenca le fermate del portale e quali l'app mostra: i PDF ne riportano solo una parte. Quelle non elencate si mostrano sempre.
 
-1. Esegui `python backend/controlla_fonti.py` (richiede `pdftotext`, incluso in Git per Windows). Scarica i PDF nuovi e aggiorna `frontend/data/orari.json`.
-2. Confronta il risultato con i PDF, senza correggere gli orari a mano.
-3. In `frontend/data/orari.json` (nel blocco `prossimo`, se gli orari sono futuri) compila `valido_al` e `verificato_il` e aggiorna `eccezioni` secondo il portale ASTRAL.
-4. Aggiorna `frontend/data/avvisi.json` ed esegui i test.
-
-I test sulle trascrizioni valgono solo per i PDF del 16/12/2026 e con PDF diversi vengono saltati.
+Nei repository pubblici GitHub sospende i controlli programmati dopo 60 giorni senza attività: si riattivano dalla scheda Actions.

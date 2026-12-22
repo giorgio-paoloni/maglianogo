@@ -1,10 +1,10 @@
 {
   "valido_dal": "2026-12-16",
   "valido_al": "2027-01-31",
-  "valido_al_fonte": "Portale ASTRAL; i PDF non indicano una scadenza",
   "verificato_il": "2026-12-22",
   "gestore": "T-Mobility",
-  "calendario_fonte": "https://udr6.astralspa.it",
+  "calendario_fonte": "https://udr6.astralspa.it/",
+  "confronto_pdf": true,
   "eccezioni": [
     {
       "data": "2026-12-24",
@@ -47,7 +47,6 @@
       "codice": "TU257",
       "nome": "Linea FS",
       "fonte": {
-        "file": "fonti/TU257-3.pdf",
         "url": "https://www.tmobility.biz/wp-content/uploads/2026/11/TU257-3.pdf",
         "sha256": "63bc9b9beae1b6d09fa98d6a374977657e44ff1d8ca61a76f5e4bed0a6ba48da"
       },
@@ -130,7 +129,6 @@
       "codice": "TU255",
       "nome": "Linea A",
       "fonte": {
-        "file": "fonti/TU255-3.pdf",
         "url": "https://www.tmobility.biz/wp-content/uploads/2026/11/TU255-3.pdf",
         "sha256": "0bc85976564a63409873df3fa42694ef33dc6623c551becc3b4f2eedea04736b"
       },
@@ -189,7 +187,6 @@
       "codice": "TU256",
       "nome": "Linea B",
       "fonte": {
-        "file": "fonti/TU256-3.pdf",
         "url": "https://www.tmobility.biz/wp-content/uploads/2026/11/TU256-3.pdf",
         "sha256": "908bffc1e7cf9296970d8f831ffb74d39cbcc6f6c33defa9047cdc98570e35f4"
       },

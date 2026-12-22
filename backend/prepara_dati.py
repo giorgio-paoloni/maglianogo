@@ -1,8 +1,7 @@
-"""Ricava i dati usati dall'app da backend/fonti/: linee.json, fermate.json e percorsi.json.
+"""Copia nell'app nomi e colori di linee e fermate, dopo averli controllati.
 
 Uso, dalla cartella del progetto:  python backend/prepara_dati.py
-Si modificano solo i file in backend/fonti/; il frontend applica quello che trova in
-frontend/data/. Le coordinate si prendono dalla mappa ASTRAL, mai a occhio.
+Si modifica solo backend/fonti/linee.json.
 """
 import json
 import re
@@ -38,17 +37,7 @@ def main():
     info = leggi("linee.json")
     controlla(info, json.loads(ORARI.read_text(encoding="utf-8")))
     scrivi("linee.json", json.dumps(info, ensure_ascii=False, indent=2))
-
-    fermate = {}
-    for p in leggi("fermate.json")["paline"]:
-        fermate.setdefault(p["fermata"], []).append([p["lat"], p["lon"]])
-    righe = (f"  {json.dumps(nome, ensure_ascii=False)}: {json.dumps(punti)}" for nome, punti in fermate.items())
-    scrivi("fermate.json", "{\n" + ",\n".join(righe) + "\n}")
-
-    campi = ("linea", "verso", "fermate", "paline", "posizioni", "tracciato")
-    percorsi = [{c: p[c] for c in campi} for p in leggi("percorsi.json")["percorsi"]]
-    scrivi("percorsi.json", "[\n" + ",\n".join("  " + json.dumps(p, ensure_ascii=False) for p in percorsi) + "\n]")
-    print(f"{len(info['linee'])} linee, {len(fermate)} fermate, {len(percorsi)} percorsi")
+    print(f"{len(info['linee'])} linee")
 
 
 if __name__ == "__main__":
