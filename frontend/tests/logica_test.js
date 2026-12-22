@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { adessoARoma, aggiungiGiorni, motivoFermo, pasqua, scegliPeriodo, tipoGiorno } from "../js/calendario.js";
 import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, prossimoPassaggio, statoBus, tragitto } from "../js/corse.js";
+import { daProporre, distanza, inMetri, piuVicine, troppoLontano } from "../js/vicino.js";
 
 // Copia fissa degli orari dal 16/12/2026: la logica si prova anche quando quelli veri cambiano.
 const dati = JSON.parse(Deno.readTextFileSync(new URL("./orari_di_prova.json", import.meta.url)));
@@ -131,4 +132,23 @@ Deno.test("a Natale nessuna corsa risulta in partenza, a nessuna ora", () => {
       assert.equal(p.data, "2026-12-28", `${l.codice} ${min}`);
     }
   }
+});
+
+Deno.test("fermata più vicina, anche con più paline", () => {
+  // Un millesimo di grado di latitudine sono circa 111 metri; a questa latitudine in longitudine sono 82.
+  assert.equal(Math.round(distanza([42.36, 12.49], [42.361, 12.49])), 111);
+  assert.equal(Math.round(distanza([42.36, 12.49], [42.36, 12.491])), 82);
+  const coordinate = { A: [[42.36, 12.49]], B: [[42.4, 12.49], [42.362, 12.49]], C: [[42.37, 12.49]] };
+  assert.deepEqual(piuVicine([42.3625, 12.49], coordinate, ["A", "B", "C", "senza coordinate"]).map((f) => f.nome), ["B", "A", "C"]);
+  assert.deepEqual([inMetri(3), inMetri(347), inMetri(1240), inMetri(56400)], ["10 m", "350 m", "1,2 km", "56 km"]);
+  assert.deepEqual([troppoLontano(9000), troppoLontano(56400)], [false, true]);
+});
+
+Deno.test("si propone la fermata vicina da cui si arriva a destinazione", () => {
+  const vicine = [{ nome: "Lotti", metri: 50 }, { nome: "Piazza", metri: 80 }, { nome: "Lontana", metri: 3000 }];
+  const con = (...nomi) => (n) => nomi.includes(n);
+  assert.equal(daProporre(vicine, "Stazione", con("Piazza", "Lontana")).nome, "Piazza");
+  assert.equal(daProporre(vicine, "Stazione", con("Lotti", "Piazza")).nome, "Lotti");
+  assert.equal(daProporre(vicine, "Stazione", con("Lontana")).nome, "Lotti"); // troppo fuori mano
+  assert.equal(daProporre(vicine, "Lotti", con("Piazza")).nome, "Lotti"); // è già lì
 });

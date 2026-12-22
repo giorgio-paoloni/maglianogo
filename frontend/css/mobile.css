@@ -31,6 +31,14 @@ body.modale-aperta { overflow: hidden; }
 .m-inverti:active { background: #E4E4E7; }
 .m-inverti svg { width: 22px; height: 22px; }
 
+.m-vicino { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border-radius: 12px; font-size: 15px; font-weight: 600; color: #1D4ED8; }
+.m-vicino:active { background: #E4E4E7; }
+.m-vicino:disabled { opacity: 0.6; }
+.m-vicino svg { width: 20px; height: 20px; flex-shrink: 0; }
+.m-vicino-esito { border: 1px solid #E4E4E7; background: #FFFFFF; border-radius: 12px; padding: 10px 14px; font-size: 15px; line-height: 1.4; color: #3F3F46; }
+.m-altre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 14px; }
+.m-altre button { min-height: 40px; padding: 4px 12px; border: 1px solid #D4D4D8; border-radius: 9999px; font-weight: 600; color: #111315; }
+
 .m-giorno { border: 1px solid #FCD34D; background: #FFFBEB; color: #451A03; border-radius: 12px; padding: 10px 14px; font-size: 15px; line-height: 1.4; }
 
 /* Prossimo bus */

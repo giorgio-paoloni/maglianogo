@@ -1,0 +1,32 @@
+{
+  "fonte": "https://udr6.astralspa.it/",
+  "verificato_il": "2026-12-22",
+  "nota": "Paline di TU257, TU255 e TU256 sulla mappa ufficiale, abbinate ai PDF per linea, tipo di giorno, nome e orario di passaggio.",
+  "paline": [
+    { "codice": "10000027", "fermata": "Madonna Grande", "lat": 42.36927, "lon": 12.490731 },
+    { "codice": "F2276", "fermata": "Borghetto Stazione FS", "lat": 42.346587, "lon": 12.454312 },
+    { "codice": "1002287", "fermata": "Ospedale", "lat": 42.371683, "lon": 12.491943 },
+    { "codice": "10910", "fermata": "Ospedale", "lat": 42.371949, "lon": 12.492619 },
+    { "codice": "1002280", "fermata": "Frangelini", "lat": 42.367534, "lon": 12.471832 },
+    { "codice": "1002347", "fermata": "Frangelini", "lat": 42.367898, "lon": 12.472004 },
+    { "codice": "10907", "fermata": "Berardelli", "lat": 42.391532, "lon": 12.504517 },
+    { "codice": "1002470", "fermata": "Campitelli", "lat": 42.39547, "lon": 12.464156 },
+    { "codice": "10915", "fermata": "Casa Cantoniera", "lat": 42.316765, "lon": 12.502806 },
+    { "codice": "10902", "fermata": "Chiorano", "lat": 42.350607, "lon": 12.500945 },
+    { "codice": "10917", "fermata": "Chiorano", "lat": 42.350282, "lon": 12.500585 },
+    { "codice": "1002288", "fermata": "Cimitero", "lat": 42.363681, "lon": 12.491047 },
+    { "codice": "10922", "fermata": "Foglia", "lat": 42.331726, "lon": 12.473881 },
+    { "codice": "100912", "fermata": "Giglio", "lat": 42.354358, "lon": 12.487185 },
+    { "codice": "1002345", "fermata": "San Tomao", "lat": 42.364676, "lon": 12.478264 },
+    { "codice": "1002281", "fermata": "Verzieri", "lat": 42.36227, "lon": 12.476043 },
+    { "codice": "1002346", "fermata": "Verzieri", "lat": 42.362492, "lon": 12.476145 },
+    { "codice": "1002284", "fermata": "Via Corinti Fiore Via Roma", "lat": 42.36246, "lon": 12.480678 },
+    { "codice": "1002344", "fermata": "Via Corinti Fiore Via Roma", "lat": 42.362603, "lon": 12.480785 },
+    { "codice": "1002348", "fermata": "Via Flaminia (Km 62)", "lat": 42.360019, "lon": 12.466215 },
+    { "codice": "10920", "fermata": "Via Romana Foglia", "lat": 42.335366, "lon": 12.474064 },
+    { "codice": "10921", "fermata": "Via Romana Foglia", "lat": 42.335049, "lon": 12.474364 },
+    { "codice": "10010000", "fermata": "Via Veneto lotti", "lat": 42.368996, "lon": 12.489465 },
+    { "codice": "1002285", "fermata": "Viale 13 Giugno", "lat": 42.362769, "lon": 12.485173 },
+    { "codice": "1002343", "fermata": "Viale 13 Giugno", "lat": 42.362944, "lon": 12.485152 }
+  ]
+}

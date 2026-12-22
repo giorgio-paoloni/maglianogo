@@ -2,6 +2,8 @@
 import { aggiungiGiorni, formattaData, tipoGiorno } from "./calendario.js";
 import { ASPETTO, linkTreni, nomeBreve, pulito, STAZIONE, targa } from "./componenti.js";
 import { statoBus, tragitto } from "./corse.js";
+import { caricaCoordinate } from "./dati.js";
+import { daProporre, inMetri, piuVicine, trovaPosizione, troppoLontano } from "./vicino.js";
 
 const MEMORIA = "maglianogo-tragitto";
 const $ = (id) => document.getElementById(id);
@@ -67,12 +69,48 @@ export function creaMobile({ scrivi, aggiorna }) {
     aggiorna();
   }
 
-  $("m-da").addEventListener("change", (e) => {
-    const da = e.target.value;
+  /** Cambia la partenza e tiene la destinazione, se da lì ci si arriva. */
+  function parti(da) {
     const arrivi = raggiungibili(da);
     const a = [scelta.a, STAZIONE, "Madonna Grande", arrivi[0]].find((n) => arrivi.includes(n));
     imposta(da, a);
-  });
+  }
+
+  const messaggio = (html) => {
+    $("m-vicino-esito").innerHTML = html;
+    $("m-vicino-esito").classList.toggle("hidden", !html);
+  };
+
+  async function vicinoAMe() {
+    const bottone = $("m-vicino");
+    if (bottone.disabled) return;
+    bottone.disabled = true;
+    messaggio("Cerco la tua posizione…");
+    try {
+      const [{ punto, precisione }, coordinate] = await Promise.all([trovaPosizione(), caricaCoordinate()]);
+      const vicine = piuVicine(punto, coordinate, nomi.filter((n) => raggiungibili(n).length));
+      if (!vicine.length) throw new Error("Non ho le coordinate delle fermate. Scegli la fermata dall'elenco.");
+      const [prima] = vicine;
+      if (troppoLontano(prima.metri)) {
+        return messaggio(`Sei lontano da queste linee: la fermata più vicina è <strong>${pulito(nomeBreve(prima.nome))}</strong>, a circa ${inMetri(prima.metri)}.`);
+      }
+      const proposta = daProporre(vicine, scelta.a, (n) => raggiungibili(n).includes(scelta.a));
+      const altre = vicine.filter((f) => f !== proposta && f.metri <= 1000).slice(0, 2);
+      const perDove = proposta === prima ? "" : ` con bus per ${pulito(nomeBreve(scelta.a))}`;
+      parti(proposta.nome);
+      // Con un segnale impreciso la fermata giusta può essere un'altra: si dice e si propongono le altre.
+      messaggio(`<strong>${pulito(nomeBreve(proposta.nome))}</strong> è la fermata più vicina${perDove}: circa ${inMetri(proposta.metri)} in linea d'aria.
+        ${precisione > 150 ? `<br>Posizione poco precisa (±${inMetri(precisione)}): controlla che sia quella giusta.` : ""}
+        ${altre.length ? `<span class="m-altre">Vicine anche: ${altre.map((f) =>
+          `<button type="button" data-azione="partiDa" data-valore="${pulito(f.nome)}">${pulito(nomeBreve(f.nome))} · ${inMetri(f.metri)}</button>`).join("")}</span>` : ""}`);
+    } catch (errore) {
+      messaggio(pulito(errore instanceof TypeError ? "Non riesco a caricare le fermate. Controlla la connessione o scegli dall'elenco." : errore.message));
+    } finally {
+      bottone.disabled = false;
+    }
+  }
+
+  $("m-da").addEventListener("change", (e) => { messaggio(""); parti(e.target.value); });
   $("m-a").addEventListener("change", (e) => imposta(scelta.da, e.target.value));
 
   const viaggi = (tipo, minuti, elenco = corse) => elenco.filter((c) => c.tipo === tipo)
@@ -177,6 +215,10 @@ export function creaMobile({ scrivi, aggiorna }) {
 
   return {
     usa, disegnaPartenze, disegnaOrari,
-    azioni: { invertiTragitto: () => imposta(scelta.a, scelta.da) },
+    azioni: {
+      invertiTragitto: () => { messaggio(""); imposta(scelta.a, scelta.da); },
+      partiDa: (nome) => { messaggio(""); parti(nome); },
+      vicinoAMe,
+    },
   };
 }

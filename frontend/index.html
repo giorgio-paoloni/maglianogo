@@ -131,6 +131,11 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 4v15m0 0l-4-4m4 4l4-4M16 20V5m0 0l-4 4m4-4l4 4"/></svg>
                     </button>
                 </div>
+                <button type="button" id="m-vicino" class="m-vicino" data-azione="vicinoAMe">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path stroke-linecap="round" d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+                    Parti dalla fermata più vicina a me
+                </button>
+                <div id="m-vicino-esito" class="m-vicino-esito hidden" role="status"></div>
                 <div id="m-giorno" class="m-giorno hidden"></div>
                 <div id="m-prossimo"></div>
                 <div id="m-elenco"></div>
@@ -486,7 +491,7 @@
                     <strong class="text-ink">MaglianoGO</strong> è uno strumento indipendente ad uso informativo personale, <strong class="text-ink">non affiliato</strong> al Comune di Magliano Sabina, ad ASTRAL S.p.A., a T-Mobility S.r.l. o a Trenitalia S.p.A.
                 </p>
                 <p>
-                    Tutti gli orari, le posizioni dei bus lungo la tratta e i tempi di attesa sono <strong class="text-ink">stime indicative</strong> ricavate da orari pubblici programmati e <strong class="text-ink">non rappresentano tracciamento GPS in tempo reale</strong>. Per ritardi, deviazioni o soppressioni fare sempre riferimento ai canali ufficiali.
+                    Tutti gli orari, le posizioni dei bus lungo la tratta e i tempi di attesa sono <strong class="text-ink">stime indicative</strong> ricavate da orari pubblici programmati e <strong class="text-ink">non rappresentano tracciamento GPS in tempo reale</strong>. Per ritardi, deviazioni o soppressioni fare sempre riferimento ai canali ufficiali. La tua posizione viene letta solo se tocchi «Parti dalla fermata più vicina a me»: resta sul tuo dispositivo e non viene salvata né inviata.
                 </p>
             </div>
         </section>

@@ -9,3 +9,6 @@ export const caricaOrari = () => leggi("../data/orari.json");
 
 // Gli avvisi sono un di più: se mancano, gli orari devono funzionare lo stesso.
 export const caricaAvvisi = () => leggi("../data/avvisi.json").then((r) => r.contenuto).catch(() => []);
+
+// Servono solo per cercare la fermata più vicina: si leggono quando qualcuno lo chiede.
+export const caricaCoordinate = () => leggi("../data/fermate.json").then((r) => r.contenuto);

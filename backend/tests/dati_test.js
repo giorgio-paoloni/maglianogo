@@ -100,3 +100,15 @@ Deno.test({ name: "TU255 coincide con la trascrizione indipendente del brief", i
     "Madonna Grande 14:10 15:25", "Ospedale 14:11 15:26", "Berardelli 14:16 15:31",
     "Chiorano 14:23 15:38", "Casa Cantoniera 14:30 15:45", "Borghetto Stazione FS 14:40 15:55"]);
 });
+
+Deno.test("ogni fermata ha coordinate, uguali a quelle verificate nel backend", () => {
+  const fermate = JSON.parse(leggi("../../frontend/data/fermate.json"));
+  const attese = {};
+  for (const p of JSON.parse(leggi("../fonti/fermate.json")).paline) (attese[p.fermata] ??= []).push([p.lat, p.lon]);
+  assert.deepEqual(fermate, attese, "esegui python backend/prepara_fermate.py");
+  for (const p of [dati, dati.prossimo]) for (const l of p?.linee ?? []) for (const d of l.direzioni) for (const f of d.fermate) {
+    assert.ok(fermate[f], `${f}: aggiungi le coordinate in backend/fonti/fermate.json`);
+  }
+  // Tutte attorno a Magliano: un errore di battitura finirebbe altrove.
+  for (const [lat, lon] of Object.values(fermate).flat()) assert.ok(lat > 42.3 && lat < 42.42 && lon > 12.44 && lon < 12.53, `${lat}, ${lon}`);
+});
