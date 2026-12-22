@@ -74,18 +74,15 @@ def estrai(codice, nome, pdf, url):
     return valido_dal.pop(), {
         "codice": codice,
         "nome": nome,
-        "fonte": {"file": f"fonti/{pdf.name}", "url": url,
+        "fonte": {"file": pdf.relative_to(RADICE).as_posix() if pdf.is_relative_to(RADICE) else pdf.name, "url": url,
                   "sha256": hashlib.sha256(pdf.read_bytes()).hexdigest()},
         "direzioni": [direzioni["verso-borghetto"], direzioni["verso-magliano"]],
     }
 
 
-def componi(attuali, estratte):
-    """Orari nuovi con i campi compilati a mano presi da quelli attuali."""
-    date = {d for d, _ in estratte}
-    if len(date) != 1:
-        errore(f"date di validità diverse: {sorted(date)}")
-    return {**attuali, "valido_dal": date.pop(), "linee": [linea for _, linea in estratte]}
+def componi(periodo, estratte):
+    """Periodo con gli orari letti dai PDF e i campi a mano di quello dato."""
+    return {**periodo, "valido_dal": max(d for d, _ in estratte), "linee": [linea for _, linea in estratte]}
 
 
 def scrivi(dati):
@@ -96,15 +93,23 @@ def scrivi(dati):
     ORARI.write_text(testo + "\n", encoding="utf-8", newline="\n")
 
 
-def main():
-    attuali = json.loads(ORARI.read_text(encoding="utf-8"))
-    dati = componi(attuali, [
+def rileggi(periodo):
+    return componi(periodo, [
         estrai(l["codice"], l["nome"], RADICE / l["fonte"]["file"], l["fonte"]["url"])
-        for l in attuali["linee"]])
+        for l in periodo["linee"]])
+
+
+def main():
+    orari = json.loads(ORARI.read_text(encoding="utf-8"))
+    dati = rileggi(orari)
+    if orari.get("prossimo"):
+        dati["prossimo"] = rileggi(orari["prossimo"])
     scrivi(dati)
-    for linea in dati["linee"]:
-        print(linea["codice"], {g: sum(len(d["corse"][g]) for d in linea["direzioni"])
-                                for g in ("feriale", "sabato")})
+    for periodo in filter(None, (dati, dati.get("prossimo"))):
+        print("dal", periodo["valido_dal"])
+        for linea in periodo["linee"]:
+            print(linea["codice"], {g: sum(len(d["corse"][g]) for d in linea["direzioni"])
+                                    for g in ("feriale", "sabato")})
 
 
 if __name__ == "__main__":

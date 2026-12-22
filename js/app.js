@@ -1,4 +1,4 @@
-import { adessoARoma, aggiungiGiorni, formattaData, inVigore, tipoGiorno } from "./calendario.js";
+import { adessoARoma, aggiungiGiorni, formattaData, inVigore, scegliPeriodo, tipoGiorno } from "./calendario.js";
 import { passaggi, prossimaCorsa, prossimoPassaggio, statoBus } from "./corse.js";
 import { ASPETTO, attesa, barra, inTesto, linkTreni, nomeBreve, nomeEsteso, pulito, STAZIONE, targa, tratta } from "./componenti.js";
 import { caricaAvvisi, caricaOrari } from "./dati.js";
@@ -12,7 +12,9 @@ const SCHEDE = ["adesso", "linee", "biglietti", "info"];
 const VERSI = ["andata", "ritorno"];
 const TIPI = { feriale: "Feriale", sabato: "Sabato", festivo: "Festivo" };
 
-let dati, avvisi, corse, fermate, sim, mobile, salvati = false;
+// `orari` è il file intero; `dati`, `corse` e `fermate` sono del periodo in vigore,
+// `successivo` di quello che lo sostituirà, se è già stato caricato.
+let orari, dati, avvisi, corse, fermate, successivo, sim, mobile, salvati = false;
 const stato = {
   scheda: "adesso", linea: "TU257", verso: "andata", evidenziata: null,
   lineaTab: "TU257", versoTab: "andata", tipoTab: "feriale", modale: null, ultimaData: null, inAlto: false,
@@ -20,10 +22,10 @@ const stato = {
 
 /* ==== Dati derivati da orari.json ==== */
 
-function preparaDati() {
-  corse = [];
+function preparaPeriodo(periodo) {
+  const corse = [];
   const linee = new Map();
-  for (const l of dati.linee) {
+  for (const l of periodo.linee) {
     for (const verso of VERSI) {
       const d = l.direzioni.find((x) => (x.id === ASPETTO[l.codice].andata) === (verso === "andata"));
       const nome = (f) => (f === STAZIONE ? "Borghetto FS" : f);
@@ -31,7 +33,7 @@ function preparaDati() {
         elenco.forEach((c, i) => {
           const p = passaggi(d, c);
           corse.push({
-            id: `${l.codice}-${verso}-${tipo}-${i}`, linea: l.codice, verso, tipo, direzione: d, orari: c,
+            id: `${periodo.valido_dal}-${l.codice}-${verso}-${tipo}-${i}`, linea: l.codice, verso, tipo, direzione: d, orari: c,
             nome: `${nome(d.da)} → ${nome(d.a)}`, passaggi: p, inizio: p[0].min, fine: p.at(-1).min,
           });
         });
@@ -41,9 +43,20 @@ function preparaDati() {
   }
   const primeFermate = ["Madonna Grande", STAZIONE, "Ospedale", "Frangelini"];
   const posto = (f) => (primeFermate.indexOf(f) + 1 || 99);
-  fermate = [...linee].map(([nome, l]) => ({ nome, linee: [...l] }))
+  const fermate = [...linee].map(([nome, l]) => ({ nome, linee: [...l] }))
     .sort((a, b) => posto(a.nome) - posto(b.nome) || a.nome.localeCompare(b.nome, "it"));
+  return { dati: periodo, corse, fermate };
 }
+
+/** Passa agli orari validi oggi; dopo la prima volta serve allo scatto di mezzanotte. */
+function usaPeriodo({ attivo, successivo: dopo }) {
+  ({ dati, corse, fermate } = preparaPeriodo(attivo));
+  successivo = dopo && preparaPeriodo(dopo);
+  mobile.usa({ dati, corse, fermate, successivo });
+  disegnaFisse();
+}
+
+const trovaCorsa = (id) => corse.find((c) => c.id === id) ?? successivo?.corse.find((c) => c.id === id);
 
 /** Momento mostrato, reale o simulato. `tipo` è "scaduto" fuori dal periodo di validità. */
 function momento() {
@@ -60,7 +73,12 @@ const future = (elenco, m) => elenco.filter((c) => c.inizio >= Math.floor(m.minu
 /** Testo della prima partenza nei giorni successivi, es. "domani alle …". */
 function ripresa(direzione, m) {
   if (!m.data) return "";
-  const p = prossimaCorsa(dati, direzione, m);
+  let p = prossimaCorsa(dati, direzione, m);
+  if (!p && successivo && m.tipo !== "scaduto") {
+    const stessa = corse.find((c) => c.direzione === direzione);
+    const nuova = successivo.corse.find((c) => c.linea === stessa.linea && c.verso === stessa.verso);
+    if (nuova) p = prossimaCorsa(successivo.dati, nuova.direzione, { data: successivo.dati.valido_dal, minuti: 0 });
+  }
   if (!p) return "";
   const giorno = p.data === m.data ? "oggi" : p.data === aggiungiGiorni(m.data, 1) ? "domani"
     : formattaData(p.data, { weekday: "long", day: "numeric", month: "long" });
@@ -313,7 +331,8 @@ function mostraFermata(nome) {
  */
 function mostraCorsa({ id, sali, scendi, data }) {
   const m = momento();
-  const corsa = corse.find((c) => c.id === id);
+  const corsa = trovaCorsa(id);
+  if (!corsa) return;
   const vivi = !data && corsa.tipo === m.tipo ? inViaggio([corsa], m) : [];
   const s = vivi[0];
   const { colore } = ASPETTO[corsa.linea];
@@ -409,6 +428,14 @@ function disegnaFisse() {
 function disegnaAvvisi() {
   const { data } = adessoARoma();
   const attivi = avvisi.filter((a) => a.dal <= data && data <= a.al);
+  if (successivo) {
+    const dal = breve(successivo.dati.valido_dal);
+    attivi.unshift({
+      categoria: "Orari", importante: true, data: `Dal ${dal}`, titolo: `Nuovi orari dal ${dal}`,
+      testo: "Sono già caricati: l'app passerà ai nuovi orari da sola, il giorno in cui entrano in vigore.",
+      link: GESTORE, etichetta_link: "Prospetti PDF T-Mobility",
+    });
+  }
   $("notices-count-label").textContent = `${attivi.length} ${attivi.length === 1 ? "avviso" : "avvisi"}`;
   $("desk-info-badge").textContent = attivi.length;
   $("desk-info-badge").classList.toggle("hidden", !attivi.length);
@@ -437,10 +464,13 @@ function disegnaTestata(m) {
 }
 
 function aggiorna() {
+  const periodi = scegliPeriodo(orari, adessoARoma().data);
+  if (periodi.attivo.valido_dal !== dati?.valido_dal) usaPeriodo(periodi);
   const m = momento();
   const giorno = m.data ?? `sim-${m.tipo}`;
   if (giorno !== stato.ultimaData) {
-    // A ogni nuovo giorno la tabella torna sull'orario valido.
+    // A ogni nuovo giorno la tabella torna sull'orario valido e si cercano aggiornamenti.
+    if (stato.ultimaData && m.data) ricarica();
     stato.ultimaData = giorno;
     stato.tipoTab = m.tipo === "sabato" ? "sabato" : "feriale";
     disegnaAvvisi();
@@ -457,6 +487,21 @@ function aggiorna() {
     disegnaFermate(m);
   } else if (stato.scheda === "linee") disegnaTabella(m);
   if (stato.modale) mostraCorsa(stato.modale);
+}
+
+/** Per chi lascia l'app aperta per giorni: se la rete manca restano gli orari già caricati. */
+async function ricarica() {
+  try {
+    const [nuovi, bacheca] = await Promise.all([caricaOrari(), caricaAvvisi()]);
+    orari = nuovi.contenuto;
+    salvati = nuovi.salvati;
+    avvisi = bacheca;
+    usaPeriodo(scegliPeriodo(orari, adessoARoma().data));
+    disegnaAvvisi();
+    aggiorna();
+  } catch (errore) {
+    console.warn(errore);
+  }
 }
 
 /* ==== Azioni ==== */
@@ -489,7 +534,7 @@ function applica({ scheda, modale }) {
   stato.inAlto = false;
   if (!dati || !modale) return;
   if (modale.tipo === "fermata") mostraFermata(modale.valore);
-  else if (corse.some((c) => c.id === modale.valore)) {
+  else if (trovaCorsa(modale.valore)) {
     stato.modale = { id: modale.valore, sali: modale.sali, scendi: modale.scendi, data: modale.data };
     mostraCorsa(stato.modale);
   }
@@ -549,13 +594,12 @@ apriScheda(navigazione.attuale().scheda);
 // Senza service worker l'app funziona comunque, ma solo con la rete.
 navigator.serviceWorker?.register(new URL("../sw.js", import.meta.url), { updateViaCache: "none" }).catch(console.warn);
 try {
-  const [orari, bacheca] = await Promise.all([caricaOrari(), caricaAvvisi()]);
-  dati = orari.contenuto;
-  salvati = orari.salvati;
+  const [caricati, bacheca] = await Promise.all([caricaOrari(), caricaAvvisi()]);
+  orari = caricati.contenuto;
+  salvati = caricati.salvati;
   avvisi = bacheca;
-  preparaDati();
-  mobile = creaMobile({ dati, corse, fermate, scrivi, aggiorna });
-  disegnaFisse();
+  mobile = creaMobile({ scrivi, aggiorna });
+  usaPeriodo(scegliPeriodo(orari, adessoARoma().data));
   if (new URLSearchParams(location.search).get("debug") === "1") {
     sim = creaSimulatore({ aggiorna, vaiA: vaiAllaTratta });
   }

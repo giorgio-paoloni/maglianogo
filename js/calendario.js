@@ -55,3 +55,16 @@ export function tipoGiorno(data, eccezioni = []) {
 }
 
 export const inVigore = (dati, data) => data >= dati.valido_dal && data <= dati.valido_al;
+
+/**
+ * Orari validi in una data e, se già caricati, quelli che li sostituiranno.
+ * "prossimo" vale dal suo primo giorno e conta solo se una persona l'ha verificato.
+ */
+export function scegliPeriodo(orari, data) {
+  const { prossimo, ...primo } = orari;
+  if (!prossimo?.valido_al || !prossimo.verificato_il) return { attivo: primo, successivo: null };
+  const secondo = { ...primo, ...prossimo };
+  if (data >= prossimo.valido_dal) return { attivo: secondo, successivo: null };
+  const vigilia = aggiungiGiorni(prossimo.valido_dal, -1);
+  return { attivo: { ...primo, valido_al: primo.valido_al < vigilia ? primo.valido_al : vigilia }, successivo: secondo };
+}

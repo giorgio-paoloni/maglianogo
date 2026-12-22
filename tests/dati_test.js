@@ -20,24 +20,53 @@ for (const [codice, [feriale, sabato]] of Object.entries(ATTESE)) {
   });
 }
 
-Deno.test("in ogni corsa gli orari sono crescenti e uno per fermata", () => {
-  for (const l of dati.linee) for (const d of l.direzioni) for (const [g, corse] of Object.entries(d.corse)) {
-    for (const c of corse) {
-      const dove = `${l.codice} ${d.id} ${g} ${c[0]}`;
-      assert.equal(c.length, d.fermate.length, dove);
-      assert.ok(c[0] && c.at(-1), `${dove}: capolinea senza orario`);
-      const orari = c.filter((o) => o !== null);
-      orari.forEach((o) => assert.match(o, /^([01]\d|2[0-3]):[0-5]\d$/, dove));
-      orari.slice(1).forEach((o, i) => assert.ok(inMinuti(o) > inMinuti(orari[i]), `${dove}: ${orari[i]} → ${o}`));
-    }
-  }
-});
+// Gli stessi controlli valgono per gli orari in vigore e per quelli caricati in anticipo.
+for (const [nome, p] of [["in vigore", dati], ["prossimi", dati.prossimo]]) {
+  if (!p) continue;
 
-Deno.test("le corse sono ordinate per partenza", () => {
-  for (const l of dati.linee) for (const d of l.direzioni) for (const corse of Object.values(d.corse)) {
-    const p = corse.map((c) => c[0]);
-    assert.deepEqual(p, [...p].sort());
-  }
+  Deno.test(`${nome}: in ogni corsa gli orari sono crescenti e uno per fermata`, () => {
+    for (const l of p.linee) for (const d of l.direzioni) for (const [g, corse] of Object.entries(d.corse)) {
+      for (const c of corse) {
+        const dove = `${l.codice} ${d.id} ${g} ${c[0]}`;
+        assert.equal(c.length, d.fermate.length, dove);
+        assert.ok(c[0] && c.at(-1), `${dove}: capolinea senza orario`);
+        const orari = c.filter((o) => o !== null);
+        orari.forEach((o) => assert.match(o, /^([01]\d|2[0-3]):[0-5]\d$/, dove));
+        orari.slice(1).forEach((o, i) => assert.ok(inMinuti(o) > inMinuti(orari[i]), `${dove}: ${orari[i]} → ${o}`));
+      }
+    }
+  });
+
+  Deno.test(`${nome}: le corse sono ordinate per partenza`, () => {
+    for (const l of p.linee) for (const d of l.direzioni) for (const corse of Object.values(d.corse)) {
+      const partenze = corse.map((c) => c[0]);
+      assert.deepEqual(partenze, [...partenze].sort());
+    }
+  });
+
+  Deno.test(`${nome}: ci sono le tre linee, con corse feriali e del sabato nelle due direzioni`, () => {
+    assert.deepEqual(p.linee.map((l) => l.codice), ["TU257", "TU255", "TU256"]);
+    for (const l of p.linee) {
+      assert.deepEqual(l.direzioni.map((d) => d.id), ["verso-borghetto", "verso-magliano"]);
+      for (const d of l.direzioni) for (const g of ["feriale", "sabato"]) assert.ok(d.corse[g].length, `${l.codice} ${d.id} ${g}`);
+    }
+  });
+
+  Deno.test(`${nome}: date e fonti sono presenti e i PDF non sono cambiati`, async () => {
+    for (const c of ["valido_dal", "valido_al", "verificato_il"]) {
+      assert.match(p[c] ?? "", /^\d{4}-\d\d-\d\d$/, `${c} in data/orari.json va compilato dopo la verifica`);
+    }
+    assert.ok(p.valido_dal < p.valido_al);
+    for (const l of p.linee) {
+      const pdf = Deno.readFileSync(new URL(`../${l.fonte.file}`, import.meta.url));
+      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", pdf));
+      assert.equal([...hash].map((b) => b.toString(16).padStart(2, "0")).join(""), l.fonte.sha256);
+    }
+  });
+}
+
+Deno.test("i prossimi orari iniziano dopo quelli in vigore", () => {
+  if (dati.prossimo) assert.ok(dati.prossimo.valido_dal > dati.valido_dal);
 });
 
 Deno.test({ name: "TU257 coincide con la trascrizione indipendente del brief", ignore: ignore("TU257") }, () => {
@@ -68,26 +97,6 @@ Deno.test({ name: "TU255 coincide con la trascrizione indipendente del brief", i
   assert.deepEqual(righe(andata, "feriale"), [
     "Madonna Grande 14:10 15:25", "Ospedale 14:11 15:26", "Berardelli 14:16 15:31",
     "Chiorano 14:23 15:38", "Casa Cantoniera 14:30 15:45", "Borghetto Stazione FS 14:40 15:55"]);
-});
-
-Deno.test("ci sono le tre linee, con corse feriali e del sabato nelle due direzioni", () => {
-  assert.deepEqual(dati.linee.map((l) => l.codice), ["TU257", "TU255", "TU256"]);
-  for (const l of dati.linee) {
-    assert.deepEqual(l.direzioni.map((d) => d.id), ["verso-borghetto", "verso-magliano"]);
-    for (const d of l.direzioni) for (const g of ["feriale", "sabato"]) assert.ok(d.corse[g].length, `${l.codice} ${d.id} ${g}`);
-  }
-});
-
-Deno.test("date e fonti sono presenti e i PDF non sono cambiati", async () => {
-  for (const c of ["valido_dal", "valido_al", "verificato_il"]) {
-    assert.match(dati[c] ?? "", /^\d{4}-\d\d-\d\d$/, `${c} in data/orari.json va compilato dopo la verifica`);
-  }
-  assert.ok(dati.valido_dal < dati.valido_al);
-  for (const l of dati.linee) {
-    const pdf = Deno.readFileSync(new URL(`../${l.fonte.file}`, import.meta.url));
-    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", pdf));
-    assert.equal([...hash].map((b) => b.toString(16).padStart(2, "0")).join(""), l.fonte.sha256);
-  }
 });
 
 Deno.test("nel codice non ci sono orari", () => {

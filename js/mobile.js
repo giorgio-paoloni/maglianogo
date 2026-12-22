@@ -28,17 +28,26 @@ const riga = ({ corsa, sali, scendi }, { data, mostraLinea = true } = {}) => `
     <span class="m-dettagli"><span>${scendi.min - sali.min} min</span>${mostraLinea ? targa(corsa.linea) : ""}${freccia}</span>
   </button>`;
 
-export function creaMobile({ dati, corse, fermate, scrivi, aggiorna }) {
-  const nomi = fermate.map((f) => f.nome);
-  const scelta = leggiScelta() ?? { da: "Madonna Grande", a: STAZIONE };
+function leggiScelta() {
+  try {
+    return JSON.parse(localStorage.getItem(MEMORIA));
+  } catch {
+    return null; // memoria assente o bloccata: si parte dalla scelta iniziale
+  }
+}
 
-  function leggiScelta() {
-    try {
-      const s = JSON.parse(localStorage.getItem(MEMORIA));
-      return nomi.includes(s?.da) && nomi.includes(s?.a) && s.da !== s.a ? { da: s.da, a: s.a } : null;
-    } catch {
-      return null; // memoria assente o bloccata: si parte dalla scelta iniziale
+export function creaMobile({ scrivi, aggiorna }) {
+  let dati, corse, successivo, nomi;
+  const scelta = { da: "Madonna Grande", a: STAZIONE, ...leggiScelta() };
+
+  /** Orari da mostrare; se cambiano le fermate, una scelta che non esiste più torna a quella iniziale. */
+  function usa(periodo) {
+    ({ dati, corse, successivo } = periodo);
+    nomi = periodo.fermate.map((f) => f.nome);
+    if (!nomi.includes(scelta.da) || !nomi.includes(scelta.a) || scelta.da === scelta.a) {
+      Object.assign(scelta, { da: "Madonna Grande", a: STAZIONE });
     }
+    disegnaScelta();
   }
 
   const raggiungibili = (da) => nomi.filter((a) => a !== da && corse.some((c) => tragitto(c.passaggi, da, a)));
@@ -65,9 +74,8 @@ export function creaMobile({ dati, corse, fermate, scrivi, aggiorna }) {
     imposta(da, a);
   });
   $("m-a").addEventListener("change", (e) => imposta(scelta.da, e.target.value));
-  disegnaScelta();
 
-  const viaggi = (tipo, minuti) => corse.filter((c) => c.tipo === tipo)
+  const viaggi = (tipo, minuti, elenco = corse) => elenco.filter((c) => c.tipo === tipo)
     .map((corsa) => ({ corsa, ...tragitto(corsa.passaggi, scelta.da, scelta.a, minuti) }))
     .filter((v) => v.sali).sort((x, y) => x.sali.min - y.sali.min || x.scendi.min - y.scendi.min);
 
@@ -76,10 +84,15 @@ export function creaMobile({ dati, corse, fermate, scrivi, aggiorna }) {
     const oggi = viaggi(m.tipo, m.minuti);
     if (oggi.length) return { data: m.data, oggi: true, tipo: m.tipo, elenco: oggi };
     if (!m.data || m.tipo === "scaduto") return null;
-    for (let data = aggiungiGiorni(m.data, 1); data <= dati.valido_al; data = aggiungiGiorni(data, 1)) {
-      const tipo = tipoGiorno(data, dati.eccezioni);
-      const elenco = viaggi(tipo);
-      if (elenco.length) return { data, oggi: false, domani: data === aggiungiGiorni(m.data, 1), tipo, elenco };
+    const domani = aggiungiGiorni(m.data, 1);
+    for (const periodo of [{ dati, corse }, successivo]) {
+      if (!periodo) continue;
+      const { valido_dal, valido_al, eccezioni } = periodo.dati;
+      for (let data = domani > valido_dal ? domani : valido_dal; data <= valido_al; data = aggiungiGiorni(data, 1)) {
+        const tipo = tipoGiorno(data, eccezioni);
+        const elenco = viaggi(tipo, 0, periodo.corse);
+        if (elenco.length) return { data, oggi: false, domani: data === domani, tipo, elenco };
+      }
     }
     return null;
   }
@@ -162,7 +175,7 @@ export function creaMobile({ dati, corse, fermate, scrivi, aggiorna }) {
   }
 
   return {
-    disegnaPartenze, disegnaOrari,
+    usa, disegnaPartenze, disegnaOrari,
     azioni: { invertiTragitto: () => imposta(scelta.a, scelta.da) },
   };
 }

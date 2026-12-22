@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { adessoARoma, aggiungiGiorni, pasqua, tipoGiorno } from "../js/calendario.js";
+import { adessoARoma, aggiungiGiorni, pasqua, scegliPeriodo, tipoGiorno } from "../js/calendario.js";
 import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, prossimoPassaggio, statoBus, tragitto } from "../js/corse.js";
 
 // Copia fissa degli orari dal 16/12/2026: la logica si prova anche quando quelli veri cambiano.
@@ -94,4 +94,22 @@ Deno.test("tragitto: dove salire e scendere, solo nel verso della corsa", () => 
   assert.deepEqual(t("Ospedale", "Madonna Grande"), ["05:51", "05:52"]);
   assert.equal(t("Madonna Grande", "Ospedale", "05:51"), null); // dopo il secondo passaggio non torna all'Ospedale
   assert.equal(t(stazione, "Madonna Grande"), null);
+});
+
+Deno.test("i prossimi orari entrano in vigore da soli nel giorno giusto", () => {
+  const prossimo = { ...dati, valido_dal: "2027-01-25", valido_al: "2027-06-08", verificato_il: "2027-01-20", eccezioni: [] };
+  const orari = { ...dati, prossimo };
+  const prima = scegliPeriodo(orari, "2027-01-24"), dopo = scegliPeriodo(orari, "2027-01-25");
+  assert.deepEqual([prima.attivo.valido_dal, prima.attivo.valido_al], ["2026-12-16", "2027-01-24"]); // non si sovrappongono
+  assert.equal(prima.successivo.valido_dal, "2027-01-25");
+  assert.deepEqual([dopo.attivo.valido_dal, dopo.attivo.valido_al, dopo.successivo], ["2027-01-25", "2027-06-08", null]);
+  // Se tra i due periodi c'è un vuoto, la vecchia scadenza resta quella.
+  assert.equal(scegliPeriodo({ ...dati, prossimo: { ...prossimo, valido_dal: "2027-02-08" } }, "2027-02-03").attivo.valido_al, "2027-01-31");
+});
+
+Deno.test("orari non presenti o non verificati non vengono usati", () => {
+  assert.equal(scegliPeriodo(dati, "2027-03-01").attivo.valido_dal, "2026-12-16");
+  const prossimo = { ...dati, valido_dal: "2027-02-01", valido_al: null, verificato_il: null };
+  const p = scegliPeriodo({ ...dati, prossimo }, "2027-02-01");
+  assert.deepEqual([p.attivo.valido_dal, p.successivo], ["2026-12-16", null]);
 });

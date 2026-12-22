@@ -18,6 +18,7 @@ Poi apri http://localhost:8000. Con `?debug=1` compare il simulatore dell'ora.
 
 ```
 deno test --allow-read tests/
+python -m unittest discover -s tests -p "*_test.py"
 ```
 
 ## Uso offline
@@ -35,7 +36,11 @@ Da lì ogni modifica a `main` viene pubblicata, solo se i test passano.
 
 ## Aggiornare gli orari
 
-Ogni mattina [un controllo](.github/workflows/controllo-orari.yml) confronta i PDF con quelli del [gestore](https://www.tmobility.biz/servizi/trasporto-pubblico-locale/). Se gli orari cambiano prepara una pull request con le differenze e le cose da verificare; finché `valido_al` e `verificato_il` sono vuoti i test falliscono apposta. Negli ultimi 14 giorni di validità, senza nuovi PDF, apre una segnalazione. Se la pagina o i PDF non sono riconosciuti il controllo fallisce e non cambia nulla.
+Ogni mattina [un controllo](.github/workflows/controllo-orari.yml) confronta i PDF con quelli del [gestore](https://www.tmobility.biz/servizi/trasporto-pubblico-locale/). Se gli orari cambiano prepara una pull request con le differenze e le cose da verificare; finché `valido_al` e `verificato_il` sono vuoti i test falliscono apposta.
+
+Se i nuovi orari partono da un giorno futuro finiscono nel blocco `prossimo` di `data/orari.json`, accanto a quelli in vigore. Una volta verificati e uniti, l'app annuncia il cambio in bacheca e passa ai nuovi orari da sola il giorno giusto. I `prossimo` non verificati vengono ignorati.
+
+Negli ultimi 14 giorni di validità, senza nuovi PDF, apre una segnalazione. Se la pagina o i PDF non sono riconosciuti il controllo fallisce e non cambia nulla.
 
 Il controllo guarda solo i PDF: le variazioni sul [portale ASTRAL](https://udr6.astralspa.it) vanno seguite a mano. Nei repository pubblici GitHub sospende i controlli programmati dopo 60 giorni senza attività: si riattivano dalla scheda Actions.
 
@@ -43,7 +48,7 @@ A mano:
 
 1. Esegui `python strumenti/controlla_fonti.py` (richiede `pdftotext`, incluso in Git per Windows). Scarica i PDF nuovi e aggiorna `data/orari.json`.
 2. Confronta il risultato con i PDF, senza correggere gli orari a mano.
-3. In `data/orari.json` compila `valido_al` e `verificato_il` e aggiorna `eccezioni` secondo il portale ASTRAL.
+3. In `data/orari.json` (nel blocco `prossimo`, se gli orari sono futuri) compila `valido_al` e `verificato_il` e aggiorna `eccezioni` secondo il portale ASTRAL.
 4. Aggiorna `data/avvisi.json` ed esegui i test.
 
 I test sulle trascrizioni valgono solo per i PDF del 16/12/2026 e con PDF diversi vengono saltati.
