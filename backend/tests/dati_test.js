@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { passaggi } from "../../frontend/js/corse.js";
+import { percorsoDi, preparaPercorso, puntoA } from "../../frontend/js/percorsi.js";
+import { distanza } from "../../frontend/js/vicino.js";
 
 // Controlla gli orari prodotti dal backend prima che arrivino all'app.
 const inMinuti = (ora) => Number(ora.slice(0, 2)) * 60 + Number(ora.slice(3));
@@ -105,10 +108,36 @@ Deno.test("ogni fermata ha coordinate, uguali a quelle verificate nel backend", 
   const fermate = JSON.parse(leggi("../../frontend/data/fermate.json"));
   const attese = {};
   for (const p of JSON.parse(leggi("../fonti/fermate.json")).paline) (attese[p.fermata] ??= []).push([p.lat, p.lon]);
-  assert.deepEqual(fermate, attese, "esegui python backend/prepara_fermate.py");
+  assert.deepEqual(fermate, attese, "esegui python backend/prepara_mappa.py");
   for (const p of [dati, dati.prossimo]) for (const l of p?.linee ?? []) for (const d of l.direzioni) for (const f of d.fermate) {
     assert.ok(fermate[f], `${f}: aggiungi le coordinate in backend/fonti/fermate.json`);
   }
   // Tutte attorno a Magliano: un errore di battitura finirebbe altrove.
   for (const [lat, lon] of Object.values(fermate).flat()) assert.ok(lat > 42.3 && lat < 42.42 && lon > 12.44 && lon < 12.53, `${lat}, ${lon}`);
+});
+
+Deno.test("ogni corsa ha il suo percorso sulla mappa, uguale a quello del backend", () => {
+  const percorsi = JSON.parse(leggi("../../frontend/data/percorsi.json"));
+  const fonte = JSON.parse(leggi("../fonti/percorsi.json")).percorsi.map(({ codice: _, ...p }) => p);
+  assert.deepEqual(percorsi, fonte, "esegui python backend/prepara_mappa.py");
+  const pronti = percorsi.map(preparaPercorso);
+  const fermate = JSON.parse(leggi("../../frontend/data/fermate.json"));
+  for (const p of pronti) p.righe.forEach((metri, i) => {
+    if (metri === null) return;
+    const lontana = Math.min(...fermate[p.fermate[i]].map((f) => distanza(f, puntoA(p, metri))));
+    assert.ok(lontana < 30, `${p.linea} ${p.fermate[i]}: ${Math.round(lontana)} m dal percorso`);
+  });
+  for (const periodo of [dati, dati.prossimo]) for (const l of periodo?.linee ?? []) for (const direzione of l.direzioni) {
+    for (const orari of Object.values(direzione.corse).flat()) {
+      const nome = `${l.codice} ${direzione.id} ${orari[0]}`;
+      const percorso = percorsoDi(pronti, { linea: l.codice, direzione, orari });
+      assert.ok(percorso, `${nome}: manca il percorso, vedi backend/importa_percorsi.py`);
+      // Velocità plausibili tra due fermate: un abbinamento sbagliato darebbe salti.
+      const serviti = passaggi(direzione, orari);
+      for (let i = 1; i < serviti.length; i++) {
+        const kmh = (percorso.righe[serviti[i].riga] - percorso.righe[serviti[i - 1].riga]) / (serviti[i].min - serviti[i - 1].min) * 0.06;
+        assert.ok(kmh > 0 && kmh < 80, `${nome}, ${serviti[i].fermata}: ${Math.round(kmh)} km/h`);
+      }
+    }
+  }
 });

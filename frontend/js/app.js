@@ -2,19 +2,20 @@ import { adessoARoma, aggiungiGiorni, formattaData, inVigore, motivoFermo, scegl
 import { passaggi, prossimaCorsa, prossimoPassaggio, statoBus } from "./corse.js";
 import { ASPETTO, attesa, barra, inTesto, linkTreni, nomeBreve, nomeEsteso, pulito, STAZIONE, targa, tratta } from "./componenti.js";
 import { caricaAvvisi, caricaOrari } from "./dati.js";
+import { creaMappa } from "./mappa.js";
 import { creaMobile } from "./mobile.js";
 import { creaNavigazione } from "./navigazione.js";
 import { creaSimulatore } from "./simulatore.js";
 
 const $ = (id) => document.getElementById(id);
 const GESTORE = "https://www.tmobility.biz/servizi/trasporto-pubblico-locale/";
-const SCHEDE = ["adesso", "linee", "biglietti", "info"];
+const SCHEDE = ["adesso", "mappa", "linee", "biglietti", "info"];
 const VERSI = ["andata", "ritorno"];
 const TIPI = { feriale: "Feriale", sabato: "Sabato", festivo: "Festivo" };
 
 // `orari` è il file intero; `dati`, `corse` e `fermate` sono del periodo in vigore,
 // `successivo` di quello che lo sostituirà, se è già stato caricato.
-let orari, dati, avvisi, corse, fermate, successivo, sim, mobile, salvati = false;
+let orari, dati, avvisi, corse, fermate, successivo, sim, mobile, mappa, salvati = false;
 const stato = {
   scheda: "adesso", linea: "TU257", verso: "andata", evidenziata: null,
   lineaTab: "TU257", versoTab: "andata", tipoTab: "feriale", modale: null, ultimaData: null, inAlto: false,
@@ -53,6 +54,7 @@ function usaPeriodo({ attivo, successivo: dopo }) {
   ({ dati, corse, fermate } = preparaPeriodo(attivo));
   successivo = dopo && preparaPeriodo(dopo);
   mobile.usa({ dati, corse, fermate, successivo });
+  mappa.usa({ dati, corse });
   disegnaFisse();
 }
 
@@ -491,6 +493,7 @@ function aggiorna() {
     disegnaBus(m);
     disegnaFermate(m);
   } else if (stato.scheda === "linee") disegnaTabella(m);
+  else if (stato.scheda === "mappa") mappa.disegna(m);
   if (stato.modale) mostraCorsa(stato.modale);
 }
 
@@ -529,6 +532,7 @@ function apriScheda(nome) {
   if (!dati) return;
   aggiorna();
   if (nome === "linee") scorriTabella();
+  if (nome === "mappa") mappa.apri();
 }
 
 /** Mostra la scheda e la finestra indicate dalla cronologia. */
@@ -545,7 +549,8 @@ function applica({ scheda, modale }) {
   }
 }
 
-const chiudiModale = () => navigazione.vai();
+const apriFinestra = (modale) => navigazione.vai({ scheda: stato.scheda, modale });
+const chiudiModale = () => navigazione.vai({ scheda: stato.scheda });
 
 function vaiAllaTratta(linea, verso, fermata = null) {
   Object.assign(stato, { linea, verso, evidenziata: fermata, inAlto: true });
@@ -568,11 +573,11 @@ const azioni = {
     const c = adatte.find((x) => x.linea === stato.linea && x.verso === stato.verso) ?? adatte[0];
     vaiAllaTratta(c.linea, c.verso, nome);
   },
-  openStopModal(nome) { navigazione.vai({ modale: { tipo: "fermata", valore: nome } }); },
-  openTripTrackerModal(id) { navigazione.vai({ modale: { tipo: "corsa", valore: id } }); },
+  openStopModal(nome) { apriFinestra({ tipo: "fermata", valore: nome }); },
+  openTripTrackerModal(id) { apriFinestra({ tipo: "corsa", valore: id }); },
   apriViaggio(v) {
     const [valore, sali, scendi, data] = v.split("|");
-    navigazione.vai({ modale: { tipo: "corsa", valore, sali: Number(sali), scendi: Number(scendi), data } });
+    apriFinestra({ tipo: "corsa", valore, sali: Number(sali), scendi: Number(scendi), data });
   },
   orariLinea(linea) {
     // Cambiando linea si resta nella stessa direzione di viaggio.
@@ -589,7 +594,7 @@ document.addEventListener("click", (e) => {
   if (!el?.dataset.azione) return;
   const { azione, valore } = el.dataset;
   if (!dati && azione !== "switchTab") return;
-  (azioni[azione] ?? mobile?.azioni[azione] ?? sim?.azioni[azione])?.(valore);
+  (azioni[azione] ?? mobile?.azioni[azione] ?? mappa?.azioni[azione] ?? sim?.azioni[azione])?.(valore);
 });
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("detail-modal").classList.contains("hidden")) chiudiModale(); });
 document.addEventListener("visibilitychange", () => { if (dati && !document.hidden) aggiorna(); });
@@ -604,12 +609,16 @@ try {
   salvati = caricati.salvati;
   avvisi = bacheca;
   mobile = creaMobile({ scrivi, aggiorna });
+  mappa = creaMappa({ scrivi, ripresa, momento, apriCorsa: azioni.openTripTrackerModal, apriFermata: azioni.openStopModal });
   usaPeriodo(scegliPeriodo(orari, adessoARoma().data));
   if (new URLSearchParams(location.search).get("debug") === "1") {
     sim = creaSimulatore({ aggiorna, vaiA: vaiAllaTratta });
   }
   aggiorna();
+  if (stato.scheda === "mappa") mappa.apri();
   setInterval(aggiorna, 3000);
+  // Sulla mappa il movimento si vede: un passo al secondo, solo quando è aperta.
+  setInterval(() => { if (stato.scheda === "mappa" && !document.hidden) mappa.disegna(momento()); }, 1000);
 } catch (errore) {
   console.error(errore);
   dati = null;
@@ -618,4 +627,5 @@ try {
   $("header-status-dot").className = "w-2 h-2 rounded-full bg-red-500";
   $("screen-adesso").replaceChildren();
   $("screen-linee").replaceChildren();
+  $("screen-mappa").replaceChildren();
 }

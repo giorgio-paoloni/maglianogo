@@ -6,7 +6,7 @@ const radice = new URL("../", import.meta.url);
 Deno.test("il service worker salva tutti i file dell'app", () => {
   const sw = Deno.readTextFileSync(new URL("sw.js", radice));
   const elenco = [...sw.matchAll(/"\.\/([^"]*)"/g)].map((m) => m[1]).sort();
-  const attesi = ["", "manifest.webmanifest", ...["css", "js", "data", "icone"].flatMap((d) => [...Deno.readDirSync(new URL(d, radice))].map((f) => `${d}/${f.name}`))].sort();
+  const attesi = ["", "manifest.webmanifest", ...["css", "js", "data", "icone", "lib"].flatMap((d) => [...Deno.readDirSync(new URL(d, radice))].map((f) => `${d}/${f.name}`))].sort();
   assert.deepEqual(elenco, attesi);
   assert.match(sw, /const VERSIONE = "sviluppo"/); // testo sostituito da pubblica.yml
 });
@@ -20,7 +20,7 @@ Deno.test("schermata Home: nome e icone esistono nelle misure dichiarate", () =>
   }
 });
 
-/** Cronologia finta: back() avvisa in ritardo, come nel browser. */
+/** Cronologia finta: go() avvisa in ritardo, come nel browser. */
 function prova(iniziale = null) {
   const voci = [iniziale];
   let i = 0, avvisa;
@@ -29,7 +29,7 @@ function prova(iniziale = null) {
     get state() { return voci[i]; },
     pushState(s) { voci.splice(++i, Infinity, s); },
     replaceState(s) { voci[i] = s; },
-    back() { i--; },
+    go(n) { i += n; assert.ok(i >= 0, "uscito dal sito"); },
   };
   const nav = creaNavigazione((s) => visti.push(s), storia, { addEventListener: (_, f) => { avvisa = f; } });
   return { nav, visti, avvisa: () => avvisa(), posizione: () => i, voci };
@@ -46,6 +46,20 @@ Deno.test("Indietro: finestra e schede tornano ad Adesso con un solo passo", () 
   assert.deepEqual(p.visti.at(-1), { scheda: "adesso", modale: null });
   for (const scheda of ["linee", "info", "biglietti"]) p.nav.vai({ scheda });
   assert.deepEqual([p.posizione(), p.visti.at(-1).scheda], [1, "biglietti"]);
+});
+
+Deno.test("Indietro da una finestra aperta in una scheda chiude solo la finestra", () => {
+  const p = prova();
+  p.nav.vai({ scheda: "mappa" });
+  p.nav.vai({ scheda: "mappa", modale });
+  assert.equal(p.posizione(), 2);
+  p.nav.vai({ scheda: "mappa" }); p.nav.vai({ scheda: "mappa" }); // doppio tocco sulla X
+  p.avvisa();
+  assert.deepEqual([p.posizione(), p.visti.at(-1)], [1, { scheda: "mappa", modale: null }]);
+  p.nav.vai({ scheda: "mappa", modale });
+  p.nav.vai(); // dalla finestra direttamente ad Adesso
+  p.avvisa();
+  assert.deepEqual([p.posizione(), p.visti.at(-1).scheda], [0, "adesso"]);
 });
 
 Deno.test("dopo un ricaricamento resta la scheda ma non la finestra", () => {

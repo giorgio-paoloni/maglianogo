@@ -15,6 +15,7 @@
     <meta name="description" content="Il prossimo bus delle linee TU257, TU255 e TU256 di Magliano Sabina.">
     <link rel="stylesheet" href="./css/style.css">
     <link rel="stylesheet" href="./css/mobile.css">
+    <link rel="stylesheet" href="./css/mappa.css">
     <script type="module" src="./js/app.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -41,6 +42,7 @@
             <!-- Navigazione Desktop / Tablet -->
             <nav class="hidden md:flex items-center gap-1 bg-canvas p-1 rounded-lg border border-hairline" aria-label="Navigazione principale">
                 <button type="button" data-azione="switchTab" data-valore="adesso" data-tab="adesso" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Adesso</button>
+                <button type="button" data-azione="switchTab" data-valore="mappa" data-tab="mappa" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Mappa</button>
                 <button type="button" data-azione="switchTab" data-valore="linee" data-tab="linee" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Linee</button>
                 <button type="button" data-azione="switchTab" data-valore="biglietti" data-tab="biglietti" class="desk-nav-btn px-3.5 py-1.5 text-xs font-semibold rounded-md transition">Biglietti</button>
                 <button type="button" data-azione="switchTab" data-valore="info" data-tab="info" class="desk-nav-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition">
@@ -233,6 +235,24 @@
                     </div>
                 </div>
 
+            </div>
+        </section>
+
+        <!-- =====================================================
+             MAPPA: BUS IN MOVIMENTO E LINEE CHE SI COMPLETANO (STIMA)
+        ====================================================== -->
+        <section id="screen-mappa" class="hidden max-w-7xl mx-auto px-4 pt-4 space-y-3">
+            <h2 class="text-lg font-bold tracking-tight text-ink">Dove sono i bus</h2>
+            <div id="mp-stato" class="mp-stato" role="status"></div>
+            <div id="mp-filtri" class="mp-filtri" role="group" aria-label="Linee da mostrare"></div>
+            <div class="mp-griglia">
+                <div class="space-y-2">
+                    <div id="mp-mappa" class="mp-mappa"><p class="mp-attesa">Carico la mappa…</p></div>
+                    <p id="mp-senza-sfondo" class="mp-avviso hidden">Lo sfondo della mappa non si carica: serve la rete. Percorsi, fermate e bus restano visibili.</p>
+                    <p id="mp-senza-percorso" class="mp-avviso hidden">Un bus in viaggio non compare sulla mappa perché il suo percorso non è ancora disponibile: lo trovi tra le linee.</p>
+                    <p class="mp-avviso"><strong class="text-ink">Posizioni stimate dagli orari, non GPS:</strong> se un bus è in ritardo, è più indietro di come lo vedi. Per i bus in tempo reale, quando disponibili, c'è la <a href="https://udr6.astralspa.it/" target="_blank" rel="noopener noreferrer">mappa ufficiale ASTRAL ↗</a></p>
+                </div>
+                <div id="mp-linee" class="mp-linee"></div>
             </div>
         </section>
 
@@ -491,7 +511,7 @@
                     <strong class="text-ink">MaglianoGO</strong> è uno strumento indipendente ad uso informativo personale, <strong class="text-ink">non affiliato</strong> al Comune di Magliano Sabina, ad ASTRAL S.p.A., a T-Mobility S.r.l. o a Trenitalia S.p.A.
                 </p>
                 <p>
-                    Tutti gli orari, le posizioni dei bus lungo la tratta e i tempi di attesa sono <strong class="text-ink">stime indicative</strong> ricavate da orari pubblici programmati e <strong class="text-ink">non rappresentano tracciamento GPS in tempo reale</strong>. Per ritardi, deviazioni o soppressioni fare sempre riferimento ai canali ufficiali. La tua posizione viene letta solo se tocchi «Parti dalla fermata più vicina a me»: resta sul tuo dispositivo e non viene salvata né inviata.
+                    Tutti gli orari, le posizioni dei bus lungo la tratta e i tempi di attesa sono <strong class="text-ink">stime indicative</strong> ricavate da orari pubblici programmati e <strong class="text-ink">non rappresentano tracciamento GPS in tempo reale</strong>. Per ritardi, deviazioni o soppressioni fare sempre riferimento ai canali ufficiali. La tua posizione viene letta solo se tocchi «Parti dalla fermata più vicina a me»: resta sul tuo dispositivo e non viene salvata né inviata. Quando apri la scheda Mappa, lo sfondo arriva da OpenStreetMap, che riceve il tuo indirizzo IP e la zona visualizzata.
                 </p>
             </div>
         </section>
@@ -502,12 +522,18 @@
          BOTTOM NAVIGATION MOBILE
     ========================================================== -->
     <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-surface border-t border-hairline safe-bottom" aria-label="Navigazione mobile">
-        <div class="grid grid-cols-4 h-14">
+        <div class="grid grid-cols-5 h-14">
             <button type="button" data-azione="switchTab" data-valore="adesso" data-tab="adesso" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8m-8 4h8m-5 8l-3 3m8-3l3 3M5 17h14a2 2 0 002-2V7a4 4 0 00-4-4H7a4 4 0 00-4 4v8a2 2 0 002 2z" />
                 </svg>
                 <span class="text-[10px] font-semibold">Partenze</span>
+            </button>
+            <button type="button" data-azione="switchTab" data-valore="mappa" data-tab="mappa" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-6-3V4l6 3m0 13l6-3m-6 3V7m6 10l6 3V7l-6-3m0 13V4M9 7l6-3" />
+                </svg>
+                <span class="text-[10px] font-semibold">Mappa</span>
             </button>
             <button type="button" data-azione="switchTab" data-valore="linee" data-tab="linee" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 transition">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">

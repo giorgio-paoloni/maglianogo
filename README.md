@@ -40,7 +40,22 @@ Nome e icona stanno in `frontend/manifest.webmanifest` (Android) e in `frontend/
 
 ## Fermata più vicina
 
-Le coordinate delle paline stanno in `backend/fonti/fermate.json`, prese dalla mappa ufficiale ASTRAL. `python backend/prepara_fermate.py` ne ricava `frontend/data/fermate.json`, che è quello che usa l'app. Se un nuovo orario aggiunge una fermata senza coordinate i test lo segnalano. La posizione di chi usa l'app si legge solo su richiesta e non lascia il dispositivo.
+Le coordinate delle paline stanno in `backend/fonti/fermate.json`, prese dalla mappa ufficiale ASTRAL. `python backend/prepara_mappa.py` ne ricava `frontend/data/fermate.json`, che è quello che usa l'app. Se un nuovo orario aggiunge una fermata senza coordinate i test lo segnalano. La posizione di chi usa l'app si legge solo su richiesta e non lascia il dispositivo.
+
+## Mappa
+
+La scheda Mappa mostra i bus in viaggio lungo la strada e le linee che si completano. **Le posizioni sono stimate dagli orari, non GPS**: tra due fermate il bus avanza a velocità costante.
+
+I percorsi stradali vengono dalla mappa ufficiale ASTRAL. Se un nuovo orario cambia le fermate servite i test lo segnalano; per aggiornarli salva https://udr6.astralspa.it/ dal browser come `pagina.html` e lancia:
+
+```
+python backend/importa_percorsi.py pagina.html
+python backend/prepara_mappa.py
+```
+
+La mappa usa [Leaflet](https://leafletjs.com) 1.9.4, incluso in `frontend/lib/` (licenza BSD-2), con lo sfondo di [OpenStreetMap](https://www.openstreetmap.org/copyright), che richiede la rete.
+
+ASTRAL pubblica anche ritardi in tempo reale, ma quel servizio risponde solo al suo sito: per usarlo qui serve la sua autorizzazione.
 
 ## Pubblicazione
 

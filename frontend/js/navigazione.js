@@ -1,14 +1,15 @@
-// Tasto Indietro: da una scheda o da una finestra si torna ad "adesso", poi si esce.
-// La cronologia ha quindi al massimo due voci: la base e, sopra, dove si trova l'utente.
+// Tasto Indietro: chiude la finestra, poi torna da una scheda ad "adesso", poi si esce.
+// La cronologia ha quindi al massimo tre voci, qualunque sia il giro fatto nell'app.
 const BASE = { scheda: "adesso", modale: null };
-const eBase = (s) => s.scheda === BASE.scheda && !s.modale;
+const livello = (s) => Number(s.scheda !== BASE.scheda) + Number(Boolean(s.modale));
 
 export function creaNavigazione(applica, storia = history, finestra = globalThis) {
-  let tornando = false;
+  let attesa = null; // destinazione, mentre il browser sta tornando indietro
   const attuale = () => ({ ...BASE, ...storia.state });
   storia.scrollRestoration = "manual";
   finestra.addEventListener("popstate", () => {
-    tornando = false;
+    if (attesa) storia.replaceState(attesa, "");
+    attesa = null;
     applica(attuale());
   });
   // Dopo un ricaricamento si resta sulla scheda, senza riaprire la finestra.
@@ -16,14 +17,16 @@ export function creaNavigazione(applica, storia = history, finestra = globalThis
   return {
     attuale,
     vai(destinazione = {}) {
-      if (tornando) return;
+      if (attesa) return; // evita che un doppio tocco faccia uscire dal sito
       const nuova = { ...BASE, ...destinazione };
-      if (eBase(nuova) && !eBase(attuale())) {
-        tornando = true; // evita che un doppio tocco faccia uscire dal sito
-        storia.back();
+      const salto = livello(nuova) - livello(attuale());
+      if (salto < 0) {
+        attesa = nuova;
+        storia.go(salto);
         return;
       }
-      if (!eBase(nuova)) storia[eBase(attuale()) ? "pushState" : "replaceState"](nuova, "");
+      if (salto === 2) storia.pushState({ ...nuova, modale: null }, "");
+      storia[salto ? "pushState" : "replaceState"](nuova, "");
       applica(nuova);
     },
   };
