@@ -37,7 +37,7 @@ jobs:
       # Si pubblica solo ciò che serve all'app.
       # La versione nel service worker fa scaricare agli utenti l'app aggiornata.
       - run: |
-          mkdir _site && cp -r index.html sw.js css js data _site/
+          mkdir _site && cp -r index.html sw.js manifest.webmanifest css js data icone _site/
           sed -i "s/const VERSIONE = \"sviluppo\"/const VERSIONE = \"$GITHUB_SHA\"/" _site/sw.js
           grep -q "$GITHUB_SHA" _site/sw.js
       - uses: actions/upload-pages-artifact@v5

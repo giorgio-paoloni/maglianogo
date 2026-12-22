@@ -6,9 +6,18 @@ const radice = new URL("../", import.meta.url);
 Deno.test("il service worker salva tutti i file dell'app", () => {
   const sw = Deno.readTextFileSync(new URL("sw.js", radice));
   const elenco = [...sw.matchAll(/"\.\/([^"]*)"/g)].map((m) => m[1]).sort();
-  const attesi = ["", ...["css", "js", "data"].flatMap((d) => [...Deno.readDirSync(new URL(d, radice))].map((f) => `${d}/${f.name}`))].sort();
+  const attesi = ["", "manifest.webmanifest", ...["css", "js", "data", "icone"].flatMap((d) => [...Deno.readDirSync(new URL(d, radice))].map((f) => `${d}/${f.name}`))].sort();
   assert.deepEqual(elenco, attesi);
   assert.match(sw, /const VERSIONE = "sviluppo"/); // testo sostituito da pubblica.yml
+});
+
+Deno.test("schermata Home: nome e icone esistono nelle misure dichiarate", () => {
+  const { name, short_name, icons } = JSON.parse(Deno.readTextFileSync(new URL("manifest.webmanifest", radice)));
+  assert.deepEqual([name, short_name], ["MaglianoGO", "MaglianoGO"]);
+  for (const { src, sizes } of [...icons, { src: "./icone/apple-touch-icon.png", sizes: "180x180" }]) {
+    const png = new DataView(Deno.readFileSync(new URL(src, radice)).buffer);
+    assert.equal(`${png.getUint32(16)}x${png.getUint32(20)}`, sizes, src);
+  }
 });
 
 /** Cronologia finta: back() avvisa in ritardo, come nel browser. */

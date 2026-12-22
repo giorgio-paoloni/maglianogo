@@ -25,6 +25,10 @@ python -m unittest discover -s tests -p "*_test.py"
 
 Dopo la prima visita l'app si apre anche senza rete, grazie a `sw.js`. Gli orari vengono sempre cercati prima in rete. Ogni nuovo file dell'app va aggiunto all'elenco in `sw.js`: un test lo controlla.
 
+## Schermata Home
+
+Nome e icona stanno in `manifest.webmanifest` (Android) e in `index.html` (iPhone). I PNG in `icone/` sono ricavati da `icona.svg`: se cambia il disegno vanno rifatti.
+
 ## Pubblicazione
 
 Dopo aver creato il repository su GitHub, nelle sue impostazioni:

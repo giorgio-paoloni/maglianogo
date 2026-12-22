@@ -1,0 +1,16 @@
+{
+  "name": "MaglianoGO",
+  "short_name": "MaglianoGO",
+  "description": "Il prossimo bus delle linee TU257, TU255 e TU256 di Magliano Sabina.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F6F4",
+  "theme_color": "#F6F6F4",
+  "icons": [
+    { "src": "./icone/icona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icone/icona-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icone/icona-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

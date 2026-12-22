@@ -7,6 +7,8 @@ const ATTESA_RETE = 4000;
 const FILE = [
   "./", "./css/style.css", "./css/mobile.css", "./js/app.js", "./js/calendario.js", "./js/componenti.js", "./js/corse.js",
   "./js/dati.js", "./js/mobile.js", "./js/navigazione.js", "./js/simulatore.js", "./data/orari.json", "./data/avvisi.json",
+  "./manifest.webmanifest", "./icone/icona.svg", "./icone/icona-192.png", "./icone/icona-512.png",
+  "./icone/icona-maskable-512.png", "./icone/apple-touch-icon.png",
 ];
 
 self.addEventListener("install", (e) => {
