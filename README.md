@@ -71,7 +71,7 @@ ASTRAL pubblica anche ritardi in tempo reale, ma quel servizio risponde solo al 
 
 ## Treni
 
-Partenze e arrivi della stazione vengono dal quadro orario ufficiale RFI. `python backend/estrai_treni.py` lo legge e scrive `frontend/data/treni.json`, con un calendario giorno per giorno di ogni treno. Se trova una riga, una destinazione o una periodicità che non conosce si ferma senza cambiare nulla. Ogni mattina il controllo automatico lo rilegge e, se è cambiato, prepara una pull request.
+Partenze e arrivi della stazione vengono dal quadro orario ufficiale RFI. `python backend/estrai_treni.py` lo legge e scrive `frontend/data/treni.json`, con un calendario giorno per giorno di ogni treno. Se trova una riga, una destinazione o una periodicità che non conosce si ferma senza cambiare nulla. **Va lanciato a mano da un computer**, ogni tanto e a ogni cambio d'orario: RFI rifiuta le richieste che partono da GitHub. Il controllo automatico ricorda solo la scadenza, 14 giorni prima.
 
 **Sono orari programmati, non in tempo reale**: RFI non consente ad altri siti di leggere i ritardi dal browser, quindi l'app rimanda al suo tabellone. Fuori dal periodo coperto l'app mostra solo quel collegamento.
 

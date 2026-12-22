@@ -7,7 +7,6 @@ giorno per giorno. Se una riga o una frase non è riconosciuta si ferma e non ca
 import datetime as dt
 import html
 import json
-import os
 import re
 import sys
 import urllib.request
@@ -178,9 +177,6 @@ def main():
     if cambiato:
         scrivi(dati)
     print(f"{'Aggiornati' if cambiato else 'Invariati'}: {len(dati['partenze'])} partenze e {len(dati['arrivi'])} arrivi.")
-    if uscita := os.environ.get("GITHUB_OUTPUT"):
-        with open(uscita, "a", encoding="utf-8", newline="\n") as f:
-            f.write(f"cambiato={'true' if cambiato else 'false'}\n")
 
 
 if __name__ == "__main__":

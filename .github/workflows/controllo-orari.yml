@@ -68,39 +68,22 @@ jobs:
             gh issue create --title "$TITOLO" --body "Il gestore non ha pubblicato nuovi PDF. Controlla su https://udr6.astralspa.it se gli orari proseguono: in quel caso aggiorna valido_al, verificato_il ed eccezioni in frontend/data/orari.json. Dopo la scadenza l'app smette di proporre corse."
           fi
 
-  # Separato dai bus: se il sito di RFI non risponde, il controllo dei bus va avanti lo stesso.
+  # RFI rifiuta le richieste che partono da GitHub: qui si ricorda solo di rileggere l'orario prima che scada.
   treni:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      - uses: denoland/setup-deno@v2
-
-      - name: Rilegge il quadro orario RFI
-        id: treni
-        run: python3 backend/estrai_treni.py
-
-      - name: Prepara la modifica da approvare
-        if: steps.treni.outputs.cambiato == 'true'
+      - name: Avvisa se l'orario dei treni sta per scadere
         run: |
-          RAMO="treni/$(sha256sum frontend/data/treni.json | cut -c1-10)"
-          if [ -n "$(gh pr list --head "$RAMO" --state all --json number --jq '.[].number')" ]; then
-            echo "Questo aggiornamento è già stato proposto."
+          FINE=$(jq -er .valido_al frontend/data/treni.json)
+          if [[ "$(date -d '+14 days' +%F)" < "$FINE" ]]; then
+            echo "Orario dei treni valido fino al $FINE."
             exit 0
           fi
-          {
-            echo "RFI ha cambiato l'orario dei treni della stazione. Questa modifica è stata preparata in automatico: **va controllata prima di unirla**."
-            echo; echo "- [ ] Confrontare le righe cambiate con il quadro orario RFI (i due indirizzi sono in \`fonte\`)"
-            echo; echo '```'
-            NO_COLOR=1 deno test --allow-read frontend/ backend/ 2>&1 | grep -E 'FAILED|passed' || true
-            echo '```'
-          } > "$RUNNER_TEMP/riepilogo.md"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$RAMO"
-          git add frontend/data/treni.json
-          git commit -m "Nuovo orario dei treni, da verificare"
-          git push --force origin "$RAMO"
-          gh pr create --base main --head "$RAMO" --title "Nuovo orario dei treni, da verificare" --body-file "$RUNNER_TEMP/riepilogo.md"
+          TITOLO="Orario dei treni in scadenza il $FINE"
+          if [ -z "$(gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -Fx "$TITOLO")" ]; then
+            gh issue create --title "$TITOLO" --body "Esegui python backend/estrai_treni.py da un computer: legge il nuovo quadro orario RFI. Dopo la scadenza l'app mostra solo il collegamento al tabellone."
+          fi
