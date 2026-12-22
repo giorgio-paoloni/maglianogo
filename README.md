@@ -2,7 +2,7 @@
 
 Il prossimo bus di Magliano Sabina (RI): linee TU257, TU255 e TU256.
 
-Progetto indipendente, **non affiliato** al Comune di Magliano Sabina, ad ASTRAL o a T-Mobility. Posizioni e attese sono stime sugli orari programmati.
+Progetto indipendente, **non affiliato** al Comune di Magliano Sabina, ad ASTRAL, a T-Mobility, a Trenitalia o a RFI. Posizioni e attese sono stime sugli orari programmati.
 
 ## Com'è fatto
 
@@ -18,6 +18,7 @@ Il punto di contatto è `frontend/data/`: il backend prepara i file, il frontend
 | Orari | PDF del gestore (vedi "Aggiornare gli orari") | `python backend/controlla_fonti.py` |
 | Colori, descrizioni e nomi di linee e fermate | `backend/fonti/linee.json` | `python backend/prepara_dati.py` |
 | Fermate e percorsi sulla mappa | `backend/fonti/fermate.json`, `percorsi.json` | `python backend/prepara_dati.py` |
+| Treni della stazione | Quadro orario RFI (vedi "Treni") | `python backend/estrai_treni.py` |
 | Avvisi | `frontend/data/avvisi.json` | – |
 
 Chi ha l'app aperta riceve i dati nuovi da solo: li cerca ogni 5 minuti e quando torna la rete o si riapre l'app, senza ricaricare la pagina. Se sono guasti restano quelli in uso.
@@ -67,6 +68,12 @@ python backend/prepara_dati.py
 La mappa usa [Leaflet](https://leafletjs.com) 1.9.4, incluso in `frontend/lib/` (licenza BSD-2), con lo sfondo di [OpenStreetMap](https://www.openstreetmap.org/copyright), che richiede la rete.
 
 ASTRAL pubblica anche ritardi in tempo reale, ma quel servizio risponde solo al suo sito: per usarlo qui serve la sua autorizzazione.
+
+## Treni
+
+Partenze e arrivi della stazione vengono dal quadro orario ufficiale RFI. `python backend/estrai_treni.py` lo legge e scrive `frontend/data/treni.json`, con un calendario giorno per giorno di ogni treno. Se trova una riga, una destinazione o una periodicità che non conosce si ferma senza cambiare nulla. Ogni mattina il controllo automatico lo rilegge e, se è cambiato, prepara una pull request.
+
+**Sono orari programmati, non in tempo reale**: RFI non consente ad altri siti di leggere i ritardi dal browser, quindi l'app rimanda al suo tabellone. Fuori dal periodo coperto l'app mostra solo quel collegamento.
 
 ## Pubblicazione
 

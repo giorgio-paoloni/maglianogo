@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { aggiungiGiorni, tipoGiorno } from "../../frontend/js/calendario.js";
 import { passaggi } from "../../frontend/js/corse.js";
 import { fermateDi, percorsoDi, preparaPercorso, puntoA } from "../../frontend/js/percorsi.js";
 import { distanza } from "../../frontend/js/vicino.js";
@@ -157,5 +158,19 @@ Deno.test("nomi e colori delle linee sono quelli del backend e coprono tutte le 
   assert.deepEqual(info, JSON.parse(leggi("../fonti/linee.json")), "esegui python backend/prepara_dati.py");
   for (const p of [dati, dati.prossimo]) for (const l of p?.linee ?? []) {
     assert.ok(info.linee[l.codice]?.colore, `${l.codice}: aggiungila in backend/fonti/linee.json`);
+  }
+});
+
+Deno.test("treni: periodo, calendari e feste coincidono con quelli dell'app", () => {
+  const treni = JSON.parse(leggi("../../frontend/data/treni.json"));
+  const giorni = [];
+  for (let g = treni.valido_dal; g <= treni.valido_al; g = aggiungiGiorni(g, 1)) giorni.push(g);
+  for (const c of treni.calendari) assert.match(c.giorni, new RegExp(`^[01]{${giorni.length}}$`), c.testo);
+  const feriali = treni.calendari.find((c) => c.testo === "NON CIRCOLA NEI GIORNI FESTIVI");
+  if (feriali) assert.equal(feriali.giorni, giorni.map((g) => (tipoGiorno(g) === "festivo" ? "0" : "1")).join(""));
+  for (const verso of ["partenze", "arrivi"]) for (const t of treni[verso]) {
+    assert.match(t.ora, /^([01]\d|2[0-3]):[0-5]\d$/);
+    assert.ok(treni.calendari[t.calendario] && t.luogo && (t.binario || t.bus), `${verso} ${t.treno}`);
+    if (t.tappa) assert.ok(inMinuti(t.tappa.ora) > inMinuti(t.ora), `${t.treno}: ${t.tappa.nome} prima della partenza`);
   }
 });

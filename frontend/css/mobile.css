@@ -72,7 +72,11 @@ body.modale-aperta { overflow: hidden; }
 .m-passate summary::after { content: "Mostra"; margin-left: auto; text-decoration: underline; }
 .m-passate[open] summary::after { content: "Nascondi"; }
 .m-primario { width: 100%; min-height: 48px; border-radius: 12px; background: #18181B; color: #FFFFFF; font-size: 16px; font-weight: 600; }
-.m-treni { margin-top: 8px; padding: 0 4px; }
+.m-tabellone { margin-top: 8px; padding: 0 4px; }
+#m-treni .m-lista { margin-top: 8px; }
+#m-treni .m-nota a { font-weight: 600; color: #18181B; text-decoration: underline; }
+.m-binario { font-size: 13px; color: #52525B; white-space: nowrap; }
+.m-binario strong { font-size: 16px; color: #18181B; }
 
 /* Pulsanti di scelta nella scheda Orari */
 .m-scelta { display: flex; gap: 4px; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 12px; padding: 4px; margin-top: 8px; }

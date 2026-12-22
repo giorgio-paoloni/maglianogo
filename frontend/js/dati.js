@@ -10,15 +10,16 @@ const facoltativo = (percorso) => leggi(percorso).then((r) => r.contenuto).catch
 
 /** Tutto quello che serve per disegnare l'app. */
 export async function caricaDati() {
-  const [orari, info, avvisi] = await Promise.all([
+  const [orari, info, avvisi, treni] = await Promise.all([
     leggi("../data/orari.json"), facoltativo("../data/linee.json"), facoltativo("../data/avvisi.json"),
+    facoltativo("../data/treni.json"),
   ]);
-  return { orari: orari.contenuto, info, avvisi, salvati: orari.salvati };
+  return { orari: orari.contenuto, info, avvisi, treni, salvati: orari.salvati };
 }
 
 /** Unisce i dati appena letti a quelli in uso: quello che manca resta com'era. null se non cambia nulla. */
 export function novita(inUso, letti) {
-  const uniti = { orari: letti.orari, info: letti.info ?? inUso?.info ?? null, avvisi: letti.avvisi ?? inUso?.avvisi ?? [] };
+  const uniti = { orari: letti.orari, info: letti.info ?? inUso?.info ?? null, avvisi: letti.avvisi ?? inUso?.avvisi ?? [], treni: letti.treni ?? inUso?.treni ?? null };
   return inUso && JSON.stringify(uniti) === JSON.stringify(inUso) ? null : uniti;
 }
 

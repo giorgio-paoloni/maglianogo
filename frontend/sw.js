@@ -6,7 +6,7 @@ const CACHE = PREFISSO + VERSIONE;
 const ATTESA_RETE = 4000;
 const FILE = [
   "./", "./css/style.css", "./css/mobile.css", "./css/mappa.css", "./js/app.js", "./js/calendario.js", "./js/componenti.js", "./js/corse.js",
-  "./js/dati.js", "./js/mappa.js", "./js/mobile.js", "./js/navigazione.js", "./js/percorsi.js", "./js/simulatore.js", "./js/vicino.js", "./data/orari.json", "./data/avvisi.json", "./data/linee.json", "./data/fermate.json", "./data/percorsi.json",
+  "./js/dati.js", "./js/mappa.js", "./js/mobile.js", "./js/navigazione.js", "./js/percorsi.js", "./js/simulatore.js", "./js/treni.js", "./js/vicino.js", "./data/orari.json", "./data/avvisi.json", "./data/linee.json", "./data/treni.json", "./data/fermate.json", "./data/percorsi.json",
   "./lib/leaflet.js", "./lib/leaflet.css", "./lib/leaflet-LICENSE.txt",
   "./manifest.webmanifest", "./icone/icona.svg", "./icone/icona-192.png", "./icone/icona-512.png",
   "./icone/icona-maskable-512.png", "./icone/apple-touch-icon.png",

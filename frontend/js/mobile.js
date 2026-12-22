@@ -1,11 +1,13 @@
 // Schermate "Partenze" (la fermata e i suoi prossimi bus) e "Orari".
-import { aggiungiGiorni, formattaData, tipoGiorno } from "./calendario.js";
+import { adessoARoma, aggiungiGiorni, formattaData, tipoGiorno } from "./calendario.js";
 import { avanza, barraCorsa, conCodice, linkTreni, nomeBreve, nomeCapolinea, nomeLinea, nomeVerso, pulito, targa, tragittoIniziale, treni } from "./componenti.js";
+import { prossimiTreni } from "./treni.js";
 import { statoBus, tragitto, viaggio } from "./corse.js";
 import { caricaCoordinate } from "./dati.js";
 import { daProporre, inMetri, piuVicine, trovaPosizione, troppoLontano } from "./vicino.js";
 
 const SUBITO = 4; // corse successive mostrate senza dover aprire l'elenco completo
+const TRENI = 3; // treni mostrati subito
 const VECCHIA = 60000; // dopo un minuto, tornando sull'app, la posizione si rilegge
 const MEMORIA = "maglianogo-tragitto";
 const $ = (id) => document.getElementById(id);
@@ -42,7 +44,7 @@ function leggiScelta() {
 }
 
 export function creaMobile({ scrivi, aggiorna }) {
-  let dati, corse, successivo, nomi;
+  let dati, corse, successivo, nomi, orarioTreni = null, versoTreni = "partenze";
   // `a` vuota: tutti i bus della fermata. `vicino`: la fermata la sceglie la posizione, a `metri` da qui.
   const scelta = { ...tragittoIniziale(), ...leggiScelta(), metri: null };
   let manuale = scelta.da; // ultima fermata scelta a mano: è la sola che si salva
@@ -169,8 +171,7 @@ export function creaMobile({ scrivi, aggiorna }) {
     $("m-giorno").classList.toggle("hidden", !$("m-giorno").innerHTML);
 
     const p = prossime(m);
-    const stazione = [scelta.da, scelta.a].find(treni);
-    scrivi("m-treni", stazione ? linkTreni(stazione, "m-treni") : "");
+    disegnaTreni(m);
     if (!p) {
       scrivi("m-prossimo", `<div class="m-vuoto"><strong>${m.tipo === "scaduto" ? "Orari non validi per oggi" : "Nessun'altra corsa"}</strong>
         <p>Non risultano altre partenze negli orari disponibili.</p></div>`);
@@ -217,6 +218,35 @@ export function creaMobile({ scrivi, aggiorna }) {
       ${resto.length ? elenco(resto) : ""}${passate.length ? `<p class="m-nota">Già partite</p>${elenco(passate)}` : ""}</details>` : "");
   }
 
+  /** Prossimi treni in stazione. Senza l'orario dei treni resta il collegamento al tabellone. */
+  function disegnaTreni(m) {
+    const stazione = nomi.find(treni);
+    // Il simulatore non ha una data: per i treni vale quella di oggi.
+    const p = prossimiTreni(orarioTreni, versoTreni, { data: m.data ?? adessoARoma().data, minuti: m.minuti });
+    if (!p) {
+      scrivi("m-treni", stazione ? linkTreni(stazione, "m-tabellone") : "");
+      scrivi("m-treni-resto", "");
+      return;
+    }
+    const arrivi = versoTreni === "arrivi";
+    const riga = (t, conAttesa) => {
+      const note = [conAttesa && t.min - m.minuti < 60 ? quanto(t.min - m.minuti) : "", t.bus ? "bus sostitutivo" : "",
+        t.tappa ? `a ${pulito(t.tappa.nome)} ${t.tappa.ora}` : ""].filter(Boolean).join(" · ");
+      return `<li class="m-corsa"><strong class="m-ora tabular">${t.ora}</strong>
+        <span class="m-verso"><span>${arrivi ? "da" : "per"} ${pulito(t.luogo)}</span>${note ? `<small>${note}</small>` : ""}</span>
+        ${t.binario ? `<span class="m-binario">Bin. <strong>${pulito(t.binario)}</strong></span>` : ""}</li>`;
+    };
+    const lista = (elenco, conAttesa = false) => `<ul class="m-lista">${elenco.map((t) => riga(t, conAttesa)).join("")}</ul>`;
+    const scelto = (v) => `data-azione="versoTreni" data-valore="${v}" aria-pressed="${v === versoTreni}" class="${v === versoTreni ? "attivo" : ""}"`;
+    scrivi("m-treni", `<h2 class="m-titolo">Treni a ${pulito(nomeCapolinea(stazione))}</h2>
+      <div class="m-scelta"><button type="button" ${scelto("partenze")}>Partenze</button><button type="button" ${scelto("arrivi")}>Arrivi</button></div>
+      ${p.oggi ? "" : '<p class="m-nota">Per oggi i treni sono finiti. Domani:</p>'}
+      ${lista(p.elenco.slice(0, TRENI), p.oggi)}
+      <p class="m-nota">Orari e binari programmati. <a href="${pulito(orarioTreni.tabellone[versoTreni])}" target="_blank" rel="noopener noreferrer">Ritardi in tempo reale ↗</a></p>`);
+    const altri = p.elenco.slice(TRENI);
+    scrivi("m-treni-resto", altri.length ? `<details class="m-passate"><summary>Altri treni di ${p.oggi ? "oggi" : "domani"} (${altri.length})</summary>${lista(altri)}</details>` : "");
+  }
+
   /** Tutte le corse di una linea in una direzione. */
   function disegnaOrari(stato, elenco, m) {
     const scelto = (si) => `class="${si ? "attivo" : ""}" aria-pressed="${si}"`;
@@ -238,7 +268,7 @@ export function creaMobile({ scrivi, aggiorna }) {
   }
 
   return {
-    usa, disegnaPartenze, disegnaOrari,
+    usa, usaTreni(nuovi) { orarioTreni = nuovi; }, disegnaPartenze, disegnaOrari,
     lineaProssima: (m) => prossime(m)?.elenco[0].corsa.linea,
     /** All'apertura: se la posizione era rimasta attiva, si riparte dalla fermata più vicina. */
     avvia() { if (scelta.vicino) cercaVicino({ daSola: true }); },
@@ -250,6 +280,7 @@ export function creaMobile({ scrivi, aggiorna }) {
         scelta.a = da;
         parti(a);
       },
+      versoTreni(verso) { versoTreni = verso; aggiorna(); },
       partiDa: (nome) => parti(nome),
       vicinoAMe() { if (scelta.vicino) parti(scelta.da); else cercaVicino(); },
     },

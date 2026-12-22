@@ -255,10 +255,16 @@ function aggiorna() {
   if (stato.modale) mostraCorsa(stato.modale);
 }
 
+function disegnaFonteTreni(treni) {
+  $("fonti-treni").innerHTML = treni ? `Treni: orario programmato RFI dal ${breve(treni.valido_dal)} al ${breve(treni.valido_al)}, <a href="${pulito(treni.fonte.partenze)}" target="_blank" rel="noopener noreferrer">partenze ↗</a> e <a href="${pulito(treni.fonte.arrivi)}" target="_blank" rel="noopener noreferrer">arrivi ↗</a>.` : "";
+}
+
 /** Applica i dati ricevuti a tutta l'app. */
 function applicaDati(nuovi) {
   ({ orari, avvisi } = nuovi);
   usaInfo(nuovi.info);
+  mobile.usaTreni(nuovi.treni);
+  disegnaFonteTreni(nuovi.treni);
   usaPeriodo(scegliPeriodo(orari, adessoARoma().data));
   inUso = nuovi;
 }
