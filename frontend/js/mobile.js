@@ -1,6 +1,6 @@
 // Schermate "Partenze" (la fermata e i suoi prossimi bus) e "Orari".
 import { aggiungiGiorni, formattaData, tipoGiorno } from "./calendario.js";
-import { linkTreni, nomeBreve, nomeVerso, pulito, targa, tragittoIniziale, treni } from "./componenti.js";
+import { avanza, barraCorsa, conCodice, linkTreni, nomeBreve, nomeCapolinea, nomeLinea, nomeVerso, pulito, targa, tragittoIniziale, treni } from "./componenti.js";
 import { statoBus, tragitto, viaggio } from "./corse.js";
 import { caricaCoordinate } from "./dati.js";
 import { daProporre, inMetri, piuVicine, trovaPosizione, troppoLontano } from "./vicino.js";
@@ -27,7 +27,7 @@ const apre = ({ corsa, sali, scendi }, data = "") =>
 /** Riga di una corsa: partenza, dove va o quando arriva, linea. Apre tutte le fermate. */
 const riga = ({ corsa, sali, scendi }, { data, testo, nota = "", mostraLinea = true }) => `
   <button type="button" class="m-corsa" ${apre({ corsa, sali, scendi }, data)}
-    aria-label="Partenza ${sali.ora}, arrivo a ${pulito(nomeBreve(scendi.fermata))} ${scendi.ora}, linea ${pulito(corsa.linea)}. Vedi le fermate">
+    aria-label="Partenza ${sali.ora}, arrivo a ${pulito(nomeBreve(scendi.fermata))} ${scendi.ora}, ${pulito(nomeLinea(corsa.linea))}. Vedi le fermate">
     <strong class="m-ora tabular">${sali.ora}</strong>
     <span class="m-verso"><span>${testo}</span>${nota ? `<small>${nota}</small>` : ""}</span>
     ${mostraLinea ? targa(corsa.linea) : ""}${freccia}
@@ -152,11 +152,11 @@ export function creaMobile({ scrivi, aggiorna }) {
     return null;
   }
 
-  function situazione({ corsa, sali }, m) {
+  /** Dov'è il bus, se è già in viaggio: la partenza dal capolinea si legge nella barra. */
+  function situazione({ corsa }, m) {
     const s = statoBus(corsa.passaggi, m.minuti);
-    if (s) return `<span class="w-2 h-2 rounded-full bg-live live-dot"></span>In viaggio: stimato tra ${pulito(nomeBreve(s.da.fermata))} e ${pulito(nomeBreve(s.a.fermata))}`;
-    const inizio = corsa.passaggi[0];
-    return sali === inizio ? "" : `Parte dal capolinea ${pulito(nomeBreve(inizio.fermata))} alle ${inizio.ora}`;
+    return s ? `<span class="w-2 h-2 rounded-full bg-live live-dot"></span>In viaggio: stimato tra ${pulito(nomeBreve(s.da.fermata))} e ${pulito(nomeBreve(s.a.fermata))}`
+      : "Non ancora partito dal capolinea";
   }
 
   const giornoEsteso = (data) => formattaData(data, { weekday: "long", day: "numeric", month: "long" });
@@ -182,6 +182,7 @@ export function creaMobile({ scrivi, aggiorna }) {
     const [primo, ...altri] = p.elenco;
     const altroGiorno = p.oggi ? "" : p.data;
     const quando = p.oggi ? quanto(primo.sali.min - m.minuti) : p.domani ? "domani" : formattaData(p.data, { weekday: "short", day: "numeric", month: "short" });
+    const minuti = p.oggi ? m.minuti : -1; // una corsa di un altro giorno non è partita
     const situa = p.oggi ? situazione(primo, m) : "";
     scrivi("m-prossimo", `<button type="button" class="m-prossimo" ${apre(primo, altroGiorno)}>
       <span class="m-testa"><span>Prossimo bus</span><span class="m-linea">${targa(primo.corsa.linea)}${freccia}</span></span>
@@ -190,15 +191,17 @@ export function creaMobile({ scrivi, aggiorna }) {
         <span class="m-tappa"><strong class="tabular">${primo.sali.ora}</strong><span>${pulito(nomeBreve(scelta.da))}</span></span>
         <span class="m-tappa"><strong class="tabular">${primo.scendi.ora}</strong><span>${pulito(nomeBreve(primo.scendi.fermata))}</span></span>
       </span>
+      <span class="m-barra">${barraCorsa(primo.corsa, minuti, [primo.sali.riga, primo.scendi.riga])}</span>
       ${situa ? `<span class="m-situazione">${situa}</span>` : ""}
     </button>`);
+    avanza($("m-prossimo"), primo.corsa, minuti);
 
     const elenco = (viaggi, traQuanto = false) => `<div class="m-lista">${viaggi.map((v) => {
       const manca = v.sali.min - m.minuti;
       const arrivo = `arrivo ${v.scendi.ora}`;
       return riga(v, {
         data: altroGiorno,
-        testo: scelta.a ? arrivo : `per ${pulito(nomeBreve(v.scendi.fermata))}`,
+        testo: scelta.a ? arrivo : `per ${pulito(nomeCapolinea(v.scendi.fermata))}`,
         nota: [traQuanto && p.oggi && manca < 60 ? quanto(manca) : "", scelta.a ? `${v.scendi.min - v.sali.min} min di viaggio` : arrivo].filter(Boolean).join(" · "),
       });
     }).join("")}</div>`;
@@ -221,7 +224,7 @@ export function creaMobile({ scrivi, aggiorna }) {
     const oggi = m.tipo === stato.tipoTab, sabato = stato.tipoTab === "sabato";
     const intera = (corsa) => ({ corsa, sali: corsa.passaggi[0], scendi: corsa.passaggi.at(-1) });
     scrivi("m-orari", `
-      <div class="m-scelta">${dati.linee.map((l) => `<button type="button" data-azione="orariLinea" data-valore="${pulito(l.codice)}" ${scelto(l.codice === stato.lineaTab)}>${pulito(l.codice)}</button>`).join("")}</div>
+      <div class="m-scelta">${dati.linee.map((l) => `<button type="button" data-azione="orariLinea" data-valore="${pulito(l.codice)}" ${scelto(l.codice === stato.lineaTab)}>${conCodice(l.codice)}</button>`).join("")}</div>
       <div class="m-scelta">
         ${dati.linee.find((l) => l.codice === stato.lineaTab).direzioni.map(({ id }) => `<button type="button" data-azione="orariVerso" data-valore="${pulito(id)}" ${scelto(verso === id)}>${pulito(nomeVerso(id))}</button>`).join("")}
       </div>
@@ -236,6 +239,7 @@ export function creaMobile({ scrivi, aggiorna }) {
 
   return {
     usa, disegnaPartenze, disegnaOrari,
+    lineaProssima: (m) => prossime(m)?.elenco[0].corsa.linea,
     /** All'apertura: se la posizione era rimasta attiva, si riparte dalla fermata più vicina. */
     avvia() { if (scelta.vicino) cercaVicino({ daSola: true }); },
     /** Tornando sull'app ci si può essere spostati. */

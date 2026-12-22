@@ -1,7 +1,7 @@
 import { adessoARoma, aggiungiGiorni, formattaData, inVigore, motivoFermo, scegliPeriodo, tipoGiorno } from "./calendario.js";
 import { passaggi, prossimaCorsa, statoBus } from "./corse.js";
 import {
-  aspetto, attesa, barra, inEvidenza, inTesto, linkTreni, nomeBreve, nomeCapolinea, nomeEsteso, pulito, targa, tratta, treni, usaInfo,
+  aspetto, attesa, barra, inEvidenza, inTesto, linkTreni, nomeBreve, nomeCapolinea, nomeEsteso, pulito, targa, tratta, treni, usaInfo, usaLinee,
 } from "./componenti.js";
 import { caricaDati, novita } from "./dati.js";
 import { creaMappa } from "./mappa.js";
@@ -55,6 +55,7 @@ function usaPeriodo({ attivo, successivo: dopo }) {
   ({ dati, corse, fermate } = preparaPeriodo(attivo));
   successivo = dopo && preparaPeriodo(dopo);
   if (!dati.linee.some((l) => l.codice === stato.lineaTab)) stato.lineaTab = dati.linee[0].codice;
+  usaLinee(dati.linee);
   mobile.usa({ dati, corse, fermate, successivo });
   mappa.usa({ dati, corse });
   disegnaFisse();
@@ -142,7 +143,7 @@ function mostraFermata(nome) {
     <div>
       <p class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Tutti i passaggi, orario ${tipo} (${passa.length})</p>
       <div>${passa.map(({ c, p, arrivo }) => `<div class="flex items-center justify-between py-2 border-b border-hairline/70 last:border-0 text-xs ${m.fermo || (m.tipo === tipo && p.min < Math.floor(m.minuti)) ? "opacity-45" : ""}">
-        <div class="flex items-center gap-2.5 min-w-0"><span class="font-bold tabular text-ink w-11 shrink-0">${p.ora}</span>${targa(c.linea, true)}<span class="text-muted truncate">${pulito(c.nome)}${arrivo ? " (Arrivo)" : ""}</span></div>
+        <div class="flex items-center gap-2.5 min-w-0"><span class="font-bold tabular text-ink w-11 shrink-0">${p.ora}</span>${targa(c.linea)}<span class="text-muted truncate">${pulito(c.nome)}${arrivo ? " (Arrivo)" : ""}</span></div>
       </div>`).join("")}</div>
     </div>`);
 }
@@ -195,7 +196,7 @@ function disegnaFisse() {
   const nota = `<strong class="text-ink">${verifica}.</strong>${salvati ? " Copia salvata: non è stato possibile controllare gli aggiornamenti." : ""}`;
   for (const el of document.querySelectorAll("[data-verifica]")) el.innerHTML = nota;
   $("data-source-note").textContent = `${periodo}. Fonte: PDF di T-Mobility S.r.l., calendario del portale ASTRAL UdR 6.`;
-  $("fonti-list").innerHTML = `Orari usati: ${dati.linee.map((l) => `<a href="${pulito(l.fonte.url)}" target="_blank" rel="noopener noreferrer">PDF ${pulito(l.codice)} ↗</a>`).join(" · ")}`;
+  $("fonti-list").innerHTML = `Orari usati: ${dati.linee.map((l) => `<a href="${pulito(l.fonte.url)}" target="_blank" rel="noopener noreferrer">PDF ${pulito(l.nome)} (${pulito(l.codice)}) ↗</a>`).join(" · ")}`;
 }
 
 function disegnaAvvisi() {
@@ -305,6 +306,7 @@ function apriScheda(richiesta) {
   }
   scrollTo({ top: 0, behavior: "instant" });
   if (!dati) return;
+  if (nome === "mappa") mappa.proponi(mobile.lineaProssima(momento()));
   aggiorna();
   if (nome === "mappa") mappa.apri();
 }
@@ -373,6 +375,7 @@ try {
   if (new URLSearchParams(location.search).get("debug") === "1") {
     sim = creaSimulatore({ aggiorna });
   }
+  if (stato.scheda === "mappa") mappa.proponi(mobile.lineaProssima(momento()));
   aggiorna();
   if (stato.scheda === "mappa") mappa.apri();
   mobile.avvia();

@@ -1,5 +1,5 @@
 // Scheda "Mappa": i bus sulla mappa e le linee che si completano. Tutto è stimato dagli orari.
-import { aspetto, nomeBreve, pulito, targa } from "./componenti.js";
+import { aspetto, avanza, barraCorsa, conCodice, nomeBreve, nomeLinea, pulito, targa } from "./componenti.js";
 import { statoBus } from "./corse.js";
 import { caricaPercorsi } from "./dati.js";
 import { fermateDi, percorsoDi, posizioneBus, preparaPercorso } from "./percorsi.js";
@@ -24,6 +24,7 @@ async function caricaLeaflet() {
 export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) {
   let dati, corse, L, mappa, disegni, ricevuti, percorsi, preparazione;
   let filtro = null; // codice della linea, oppure null per tutte
+  let scelto = false; // se la linea l'ha scelta chi usa l'app, non si cambia più da sola
   const mezzi = new Map(); // id della corsa → segnaposto
 
   const mostrata = (linea) => !filtro || filtro === linea;
@@ -35,7 +36,7 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
     L = leaflet;
     ricevuti = elenco;
     $("mp-mappa").replaceChildren();
-    mappa = L.map("mp-mappa", { zoomControl: false, minZoom: 10, maxZoom: 18 });
+    mappa = L.map("mp-mappa", { zoomControl: false, minZoom: 10, maxZoom: 18, zoomSnap: 0 });
     L.control.zoom({ zoomInTitle: "Ingrandisci", zoomOutTitle: "Riduci" }).addTo(mappa);
     mappa.attributionControl.setPrefix(false);
     const sfondo = L.tileLayer(SFONDO, { maxZoom: 19, attribution: FONTE_SFONDO }).addTo(mappa);
@@ -63,7 +64,11 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
     }
   }
 
-  const inquadra = () => mappa.fitBounds(disegni.getBounds(), { padding: [16, 16], animate: false });
+  let inquadrata; // linea su cui è centrata la mappa: riaprendola si conserva lo spostamento fatto a mano
+  function inquadra() {
+    mappa.fitBounds(disegni.getBounds(), { padding: [14, 14], animate: false });
+    inquadrata = filtro;
+  }
 
   const togliMezzi = () => { for (const [id, mezzo] of mezzi) { mezzo.remove(); mezzi.delete(id); } };
 
@@ -79,9 +84,9 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
       if (!mezzo) {
         const { linea, nome, id } = s.corsa;
         mezzo = L.marker(punto, {
-          title: `${linea} ${nome}, posizione stimata`, alt: `Bus ${linea} ${nome}`, zIndexOffset: 1000,
+          title: `${nomeLinea(linea)} ${nome}, posizione stimata`, alt: `Bus ${nomeLinea(linea)} ${nome}`, zIndexOffset: 1000,
           icon: L.divIcon({ className: "mp-bus", iconSize: [44, 44], iconAnchor: [22, 22],
-            html: `<span class="mp-bus-tondo" style="background:${aspetto(linea).colore}">🚌</span><span class="mp-bus-nome" style="background:${aspetto(linea).colore}">${pulito(linea)}</span>` }),
+            html: `<span class="mp-bus-tondo" style="background:${aspetto(linea).colore}">🚌</span><span class="mp-bus-nome" style="background:${aspetto(linea).colore}">${pulito(nomeLinea(linea))}</span>` }),
         }).on("click", () => apriCorsa(id)).addTo(mappa);
         mezzi.set(id, mezzo);
       } else mezzo.setLatLng(punto);
@@ -90,17 +95,7 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
     $("mp-senza-percorso").classList.toggle("hidden", visti.size === vivi.length);
   }
 
-  /** Linea orizzontale con le fermate; il riempimento e il bus seguono la variabile --p. */
-  const tratta = (corsa, stato) => {
-    const inizio = corsa.passaggi[0].min, durata = corsa.passaggi.at(-1).min - inizio;
-    return `<span class="mp-tratta" style="--c:${aspetto(corsa.linea).colore}">
-      <span class="mp-fatta"></span>
-      ${corsa.passaggi.map((p) => `<span class="mp-fermata${p.min <= stato.da.min ? " mp-superata" : ""}" style="left:${(((p.min - inizio) / durata) * 100).toFixed(2)}%"></span>`).join("")}
-      <span class="mp-mezzo" aria-hidden="true">🚌</span></span>`;
-  };
-  const capolinea = (corsa) => `<span class="mp-capolinea"><span>${pulito(nomeBreve(corsa.passaggi[0].fermata))} <strong class="tabular">${corsa.orari[0]}</strong></span><span><strong class="tabular">${corsa.passaggi.at(-1).ora}</strong> ${pulito(nomeBreve(corsa.passaggi.at(-1).fermata))}</span></span>`;
-
-  function scheda({ codice, nome }, vivi, m) {
+  function scheda({ codice }, vivi, m) {
     const oggi = corse.filter((c) => c.linea === codice && c.tipo === m.tipo);
     const prossima = oggi.filter((c) => c.inizio > m.minuti).sort((a, b) => a.inizio - b.inizio)[0];
     const daMostrare = prossima ?? corse.find((c) => c.linea === codice);
@@ -109,9 +104,9 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
       : prossima ? `Prossimo alle ${prossima.orari[0]} da ${pulito(nomeBreve(prossima.passaggi[0].fermata))}`
       : riparte ? `Da ${pulito(nomeBreve(daMostrare.passaggi[0].fermata))} si riparte ${riparte}` : "Nessun'altra corsa oggi";
     return `<article class="mp-linea${vivi.length ? "" : " mp-riposo"}">
-      <h3>${targa(codice)}<span>${vivi.length ? pulito(nome) : attesa}</span></h3>
-      ${vivi.map((s) => `<button type="button" class="mp-corsa" data-azione="openTripTrackerModal" data-valore="${pulito(s.corsa.id)}" data-corsa="${pulito(s.corsa.id)}">
-        ${tratta(s.corsa, s)}${capolinea(s.corsa)}
+      <h3>${targa(codice)}${vivi.length ? "" : `<span>${attesa}</span>`}</h3>
+      ${vivi.map((s) => `<button type="button" class="mp-corsa" data-azione="openTripTrackerModal" data-valore="${pulito(s.corsa.id)}">
+        ${barraCorsa(s.corsa, m.minuti)}
         <span class="mp-prossima">Prossima: <strong>${pulito(nomeBreve(s.a.fermata))}</strong> tra circa ${s.attesa} min</span>
       </button>`).join("")}
     </article>`;
@@ -119,8 +114,8 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
 
   function disegna(m) {
     const vivi = inViaggio(m);
-    scrivi("mp-filtri", [[null, "Tutte"], ...dati.linee.map((l) => [l.codice, l.codice])].map(([codice, nome]) =>
-      `<button type="button" data-azione="filtraMappa" data-valore="${pulito(codice ?? "")}" class="${filtro === codice ? "attivo" : ""}" aria-pressed="${filtro === codice}">${pulito(nome)}</button>`).join(""));
+    scrivi("mp-filtri", [[null, "Tutte"], ...dati.linee.map((l) => [l.codice, conCodice(l.codice)])].map(([codice, nome]) =>
+      `<button type="button" data-azione="filtraMappa" data-valore="${pulito(codice ?? "")}" class="${filtro === codice ? "attivo" : ""}" aria-pressed="${filtro === codice}">${nome}</button>`).join(""));
     scrivi("mp-stato", m.fermo ? `<strong>Oggi non passano autobus: ${pulito(m.fermo)}.</strong>`
       : m.tipo === "scaduto" ? "<strong>Questi orari non sono validi per oggi.</strong>"
       : vivi.length ? `<span class="w-2 h-2 rounded-full bg-live live-dot"></span><strong>${vivi.length} bus in viaggio</strong> secondo gli orari`
@@ -128,15 +123,19 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
     scrivi("mp-linee", dati.linee.filter((l) => mostrata(l.codice))
       .map((l) => scheda(l, vivi.filter((s) => s.corsa.linea === l.codice), m)).join(""));
     // L'avanzamento si aggiorna a parte: così il movimento è continuo e i pulsanti non vengono ricreati.
-    for (const s of vivi) {
-      const { passaggi, id } = s.corsa;
-      const parte = ((m.minuti - passaggi[0].min) / (passaggi.at(-1).min - passaggi[0].min)) * 100;
-      document.querySelector(`[data-corsa="${CSS.escape(id)}"]`)?.style.setProperty("--p", parte.toFixed(3));
-    }
+    for (const s of vivi) avanza($("mp-linee"), s.corsa, m.minuti);
     disegnaMezzi(vivi);
   }
 
+  function mostra(codice) {
+    if (filtro === codice) return;
+    filtro = codice;
+    if (mappa) disegnaPercorsi();
+  }
+
   return {
+    /** Si apre sulla linea del prossimo bus: più vicina e senza le altre in mezzo. */
+    proponi(codice) { if (!scelto) mostra(codice ?? null); },
     usa(periodo) {
       ({ dati, corse } = periodo);
       if (filtro && !dati.linee.some((l) => l.codice === filtro)) filtro = null;
@@ -164,6 +163,7 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
       try {
         await (preparazione ??= prepara());
         mappa.invalidateSize();
+        if (inquadrata !== filtro) inquadra();
         disegna(momento());
       } catch (errore) {
         console.warn(errore);
@@ -171,6 +171,6 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
         if (!mappa) $("mp-mappa").textContent = "Non riesco a caricare la mappa. Le linee qui sotto funzionano lo stesso.";
       }
     },
-    azioni: { filtraMappa(codice) { filtro = codice || null; if (mappa) { disegnaPercorsi(); inquadra(); } disegna(momento()); } },
+    azioni: { filtraMappa(codice) { scelto = true; mostra(codice || null); if (mappa) inquadra(); disegna(momento()); } },
   };
 }

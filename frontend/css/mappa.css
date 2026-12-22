@@ -1,10 +1,11 @@
 /* Scheda Mappa */
 .mp-griglia { display: grid; gap: 12px; }
-.mp-mappa { position: relative; z-index: 0; isolation: isolate; height: 52vh; min-height: 300px; border: 1px solid #E4E4E7; border-radius: 16px; overflow: hidden; background: #E9EBE6; font-size: 14px; }
+.mp-mappa { position: relative; z-index: 0; isolation: isolate; height: 60vh; min-height: 300px; border: 1px solid #E4E4E7; border-radius: 16px; overflow: hidden; background: #E9EBE6; font-size: 14px; }
 .mp-attesa { padding: 24px 16px; text-align: center; color: #52525B; }
 .mp-filtri { display: flex; gap: 6px; }
 .mp-filtri button { flex: 1; min-height: 44px; border: 1px solid #D4D4D8; border-radius: 10px; background: #FFFFFF; font-size: 14px; font-weight: 600; color: #52525B; }
 .mp-filtri button.attivo { background: #18181B; border-color: #18181B; color: #FFFFFF; }
+.mp-filtri small, .m-scelta small { display: block; font-size: 12px; font-weight: 500; opacity: 0.8; }
 .mp-stato { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 15px; color: #3F3F46; }
 .mp-avviso { font-size: 14px; line-height: 1.45; color: #52525B; }
 .mp-avviso a { color: #111315; font-weight: 600; text-decoration: underline; }
@@ -12,7 +13,7 @@
 /* Bus sulla mappa */
 .mp-bus { display: flex; flex-direction: column; align-items: center; }
 .mp-bus-tondo { width: 32px; height: 32px; border-radius: 9999px; border: 3px solid #FFFFFF; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
-.mp-bus-nome { margin-top: -4px; padding: 1px 5px; border-radius: 5px; color: #FFFFFF; font-size: 10px; font-weight: 700; line-height: 1.3; }
+.mp-bus-nome { margin-top: -4px; white-space: nowrap; padding: 1px 5px; border-radius: 5px; color: #FFFFFF; font-size: 10px; font-weight: 700; line-height: 1.3; }
 
 /* Linee che si completano */
 .mp-linee { display: grid; gap: 10px; align-content: start; }
@@ -25,10 +26,12 @@
 .mp-fatta { position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 1%); border-radius: 9999px; background: var(--c); transition: width 1s linear; }
 .mp-fermata { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 9999px; border: 2.5px solid var(--c); background: #FFFFFF; transform: translate(-50%, -50%); }
 .mp-superata { background: var(--c); }
+/* Partenza e arrivo scelti */
+.mp-scelta { width: 18px; height: 18px; border-width: 4px; }
 .mp-mezzo { position: absolute; top: 50%; left: calc(var(--p, 0) * 1%); width: 28px; height: 28px; border-radius: 9999px; border: 2px solid #FFFFFF; background: var(--c); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; transform: translate(-50%, -50%); transition: left 1s linear; }
 .mp-capolinea { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #52525B; }
 .mp-capolinea > span:last-child { text-align: right; }
-.mp-capolinea strong { color: #111315; }
+.mp-capolinea strong { display: block; font-size: 14px; color: #111315; }
 .mp-prossima { display: block; margin-top: 6px; font-size: 14px; color: #3F3F46; }
 
 @media (min-width: 1024px) {
@@ -37,3 +40,9 @@
 }
 @media (prefers-reduced-motion: reduce) { .mp-fatta, .mp-mezzo { transition: none; } }
 #mp-stato { margin-top: 0; }
+
+/* Barra nella scheda scura del prossimo bus */
+.m-barra { display: block; margin-top: 18px; }
+.m-barra .mp-tratta { margin-bottom: 16px; background: #52525B; }
+.m-barra .mp-capolinea { color: #D4D4D8; }
+.m-barra .mp-capolinea strong { color: #FFFFFF; }

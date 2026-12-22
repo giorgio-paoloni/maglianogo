@@ -26,6 +26,10 @@ export function usaInfo(nuove) { info = nuove ?? {}; }
 
 const SENZA_ASPETTO = { colore: "#52525B" };
 export const aspetto = (codice) => ({ ...SENZA_ASPETTO, ...info.linee?.[codice] });
+/** Nomi delle linee ("Linea A"), dagli orari in vigore. */
+let nomiLinee = {};
+export function usaLinee(linee) { nomiLinee = Object.fromEntries(linee.map((l) => [l.codice, l.nome])); }
+export const nomeLinea = (codice) => nomiLinee[codice] ?? codice;
 export const nomeVerso = (id) => info.versi?.[id] ?? id;
 export const inEvidenza = () => info.in_evidenza ?? [];
 export const tragittoIniziale = () => info.tragitto_iniziale ?? {};
@@ -37,8 +41,31 @@ export const nomeEsteso = (f) => [fermata(f).comune ?? info.comune, f].filter(Bo
 /** Tabellone dei treni della fermata, se è una stazione. */
 export const treni = (f) => fermata(f).treni;
 
-export const targa = (codice, piccola = false) =>
-  `<span class="${piccola ? "text-[10px]" : "text-[11px]"} font-bold px-1.5 py-0.5 rounded text-white shrink-0" style="background:${aspetto(codice).colore}">${pulito(codice)}</span>`;
+/** Nome della linea con il codice accanto: il codice serve per ritrovarla negli orari ufficiali. */
+export const conCodice = (codice) => nomeLinea(codice) === codice ? pulito(codice)
+  : `<span>${pulito(nomeLinea(codice))}</span> <small>${pulito(codice)}</small>`;
+export const targa = (codice) =>
+  `<span class="targa" style="background:${aspetto(codice).colore}">${conCodice(codice)}</span>`;
+
+/**
+ * Corsa intera in orizzontale: capolinea, fermate e bus stimato. `scelte` sono le righe da mettere
+ * in evidenza. Riempimento e bus seguono la variabile --p, che si aggiorna con avanza().
+ */
+export function barraCorsa({ id, linea, passaggi }, minuti, scelte = []) {
+  const [prima, ultima] = [passaggi[0], passaggi.at(-1)];
+  const posto = (p) => (((p.min - prima.min) / (ultima.min - prima.min)) * 100).toFixed(2);
+  return `<span class="mp-tratta" data-corsa="${pulito(id)}" style="--c:${aspetto(linea).colore}">
+      <span class="mp-fatta"></span>
+      ${passaggi.map((p) => `<span class="mp-fermata${p.min <= minuti ? " mp-superata" : ""}${scelte.includes(p.riga) ? " mp-scelta" : ""}" style="left:${posto(p)}%"></span>`).join("")}
+      <span class="mp-mezzo" aria-hidden="true">🚌</span></span>
+    <span class="mp-capolinea"><span><strong class="tabular">${prima.ora}</strong> ${pulito(nomeBreve(prima.fermata))}</span><span><strong class="tabular">${ultima.ora}</strong> ${pulito(nomeBreve(ultima.fermata))}</span></span>`;
+}
+
+/** Sposta il bus della barra senza ridisegnarla, così il movimento è continuo. */
+export function avanza(contenitore, { id, passaggi }, minuti) {
+  const parte = ((minuti - passaggi[0].min) / (passaggi.at(-1).min - passaggi[0].min)) * 100;
+  contenitore.querySelector(`[data-corsa="${CSS.escape(id)}"]`)?.style.setProperty("--p", Math.min(100, Math.max(0, parte)).toFixed(3));
+}
 
 export const linkTreni = (f, classi = "mt-2 pt-2 border-t border-hairline/70") => `
   <div class="${classi} flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-muted">
