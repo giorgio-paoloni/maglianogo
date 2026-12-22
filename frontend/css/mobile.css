@@ -50,7 +50,7 @@ body.modale-aperta { overflow: hidden; }
 .m-tappa strong { font-size: 20px; min-width: 58px; }
 .m-prossimo .m-situazione { font-size: 14px; color: #D4D4D8; margin-top: 10px; }
 .m-situazione .live-dot { display: inline-block; margin-right: 8px; }
-.m-prossimo .m-apri { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid #3F3F46; font-size: 15px; font-weight: 600; }
+.m-linea { display: flex; align-items: center; gap: 8px; }
 .m-freccia { width: 18px; height: 18px; flex-shrink: 0; }
 .m-vuoto { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; padding: 16px; font-size: 16px; }
 .m-vuoto p { color: #52525B; margin-top: 4px; font-size: 15px; }
@@ -74,10 +74,30 @@ body.modale-aperta { overflow: hidden; }
 .m-passate summary { min-height: 44px; display: flex; align-items: center; padding: 0 4px; font-size: 15px; font-weight: 600; color: #52525B; cursor: pointer; }
 .m-passate summary::after { content: "Mostra"; margin-left: auto; text-decoration: underline; }
 .m-passate[open] summary::after { content: "Nascondi"; }
-.m-secondario { width: 100%; min-height: 48px; margin-top: 12px; padding: 10px 14px; border: 1px solid #D4D4D8; border-radius: 12px; background: #FFFFFF; font-size: 15px; font-weight: 600; }
 .m-treni { margin-top: 8px; padding: 0 4px; }
 
 /* Pulsanti di scelta nella scheda Orari */
 .m-scelta { display: flex; gap: 4px; background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 12px; padding: 4px; margin-top: 8px; }
 .m-scelta button { flex: 1; min-height: 44px; border-radius: 9px; font-size: 15px; font-weight: 600; color: #52525B; }
 .m-scelta button.attivo { background: #18181B; color: #FFFFFF; }
+.m-tipo { display: flex; justify-content: space-between; align-items: center; margin: 12px 4px 8px; font-size: 17px; }
+.m-tipo button { min-height: 44px; font-size: 15px; font-weight: 600; color: #1D4ED8; }
+
+/* Voci da aprire nella scheda Info */
+.voci { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 16px; font-size: 15px; line-height: 1.45; color: #3F3F46; }
+.voci details + details { border-top: 1px solid #E4E4E7; }
+.voci summary { display: flex; align-items: center; min-height: 56px; padding: 8px 16px; font-size: 16px; font-weight: 600; color: #111315; cursor: pointer; list-style: none; }
+.voci summary::-webkit-details-marker { display: none; }
+.voci summary::after { content: "+"; margin-left: auto; padding-left: 12px; font-size: 24px; font-weight: 400; line-height: 1; color: #52525B; }
+.voci details[open] summary::after { content: "–"; }
+.voci details > p, .voci details > ul { margin: 0; padding: 0 16px 16px; }
+.voci p a, .voce-elenco a { color: #111315; font-weight: 600; text-decoration: underline; }
+.voci small { display: block; font-size: 14px; font-weight: 400; color: #52525B; }
+.voce-elenco li + li { margin-top: 10px; }
+.voce-prezzi li, .voce-link a { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; }
+.voce-prezzi li + li, .voce-link li + li { border-top: 1px solid #F0F0F1; }
+.voce-prezzi b { flex-shrink: 0; max-width: 45%; text-align: right; color: #111315; }
+.voce-link a { display: block; }
+.voci strong { color: #111315; }
+.voci ul { list-style: none; }
+.voce-prezzi b { white-space: nowrap; }

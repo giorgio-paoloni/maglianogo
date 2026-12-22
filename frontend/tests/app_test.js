@@ -44,8 +44,8 @@ Deno.test("Indietro: finestra e schede tornano ad Adesso con un solo passo", () 
   assert.equal(p.posizione(), 0);
   p.avvisa();
   assert.deepEqual(p.visti.at(-1), { scheda: "adesso", modale: null });
-  for (const scheda of ["linee", "info", "biglietti"]) p.nav.vai({ scheda });
-  assert.deepEqual([p.posizione(), p.visti.at(-1).scheda], [1, "biglietti"]);
+  for (const scheda of ["linee", "info", "mappa"]) p.nav.vai({ scheda });
+  assert.deepEqual([p.posizione(), p.visti.at(-1).scheda], [1, "mappa"]);
 });
 
 Deno.test("Indietro da una finestra aperta in una scheda chiude solo la finestra", () => {

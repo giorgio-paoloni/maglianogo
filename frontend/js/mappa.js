@@ -93,10 +93,10 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
   /** Linea orizzontale con le fermate; il riempimento e il bus seguono la variabile --p. */
   const tratta = (corsa, stato) => {
     const inizio = corsa.passaggi[0].min, durata = corsa.passaggi.at(-1).min - inizio;
-    return `<span class="mp-tratta${stato ? "" : " mp-ferma"}" style="--c:${aspetto(corsa.linea).colore}">
+    return `<span class="mp-tratta" style="--c:${aspetto(corsa.linea).colore}">
       <span class="mp-fatta"></span>
-      ${corsa.passaggi.map((p) => `<span class="mp-fermata${stato && p.min <= stato.da.min ? " mp-superata" : ""}" style="left:${(((p.min - inizio) / durata) * 100).toFixed(2)}%"></span>`).join("")}
-      ${stato ? '<span class="mp-mezzo" aria-hidden="true">🚌</span>' : ""}</span>`;
+      ${corsa.passaggi.map((p) => `<span class="mp-fermata${p.min <= stato.da.min ? " mp-superata" : ""}" style="left:${(((p.min - inizio) / durata) * 100).toFixed(2)}%"></span>`).join("")}
+      <span class="mp-mezzo" aria-hidden="true">🚌</span></span>`;
   };
   const capolinea = (corsa) => `<span class="mp-capolinea"><span>${pulito(nomeBreve(corsa.passaggi[0].fermata))} <strong class="tabular">${corsa.orari[0]}</strong></span><span><strong class="tabular">${corsa.passaggi.at(-1).ora}</strong> ${pulito(nomeBreve(corsa.passaggi.at(-1).fermata))}</span></span>`;
 
@@ -106,15 +106,14 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
     const daMostrare = prossima ?? corse.find((c) => c.linea === codice);
     const riparte = m.tipo === "scaduto" ? "" : ripresa(daMostrare.direzione, m);
     const attesa = m.tipo === "scaduto" ? "Orari non validi per oggi"
-      : prossima ? `Prossima partenza alle ${prossima.orari[0]} da ${pulito(nomeBreve(prossima.passaggi[0].fermata))}`
+      : prossima ? `Prossimo alle ${prossima.orari[0]} da ${pulito(nomeBreve(prossima.passaggi[0].fermata))}`
       : riparte ? `Da ${pulito(nomeBreve(daMostrare.passaggi[0].fermata))} si riparte ${riparte}` : "Nessun'altra corsa oggi";
-    return `<article class="mp-linea">
-      <h3>${targa(codice)}<span>${pulito(nome)}</span><small>${vivi.length ? `${vivi.length} in viaggio` : "Nessun bus in viaggio"}</small></h3>
+    return `<article class="mp-linea${vivi.length ? "" : " mp-riposo"}">
+      <h3>${targa(codice)}<span>${vivi.length ? pulito(nome) : attesa}</span></h3>
       ${vivi.map((s) => `<button type="button" class="mp-corsa" data-azione="openTripTrackerModal" data-valore="${pulito(s.corsa.id)}" data-corsa="${pulito(s.corsa.id)}">
         ${tratta(s.corsa, s)}${capolinea(s.corsa)}
-        <span class="mp-prossima">Prossima fermata: <strong>${pulito(nomeBreve(s.a.fermata))}</strong>, tra circa ${s.attesa} min</span>
+        <span class="mp-prossima">Prossima: <strong>${pulito(nomeBreve(s.a.fermata))}</strong> tra circa ${s.attesa} min</span>
       </button>`).join("")}
-      ${vivi.length ? "" : `<div class="mp-corsa">${prossima ? tratta(prossima) + capolinea(prossima) : ""}<span class="mp-prossima">${attesa}</span></div>`}
     </article>`;
   }
 

@@ -11,7 +11,7 @@ import { creaSimulatore } from "./simulatore.js";
 
 const $ = (id) => document.getElementById(id);
 const GESTORE = "https://www.tmobility.biz/servizi/trasporto-pubblico-locale/";
-const SCHEDE = ["adesso", "mappa", "linee", "biglietti", "info"];
+const SCHEDE = ["adesso", "mappa", "linee", "info"];
 const VERSI = ["andata", "ritorno"];
 const CONTROLLO = 5 * 60000; // ogni quanto cercare dati nuovi, con l'app aperta
 const TIPI = { feriale: "Feriale", sabato: "Sabato", festivo: "Festivo" };
@@ -429,10 +429,8 @@ function disegnaFisse() {
   const nota = `<strong class="text-ink">${verifica}.</strong>${salvati ? " Copia salvata: non è stato possibile controllare gli aggiornamenti." : ""}`;
   for (const el of document.querySelectorAll("[data-verifica]")) el.innerHTML = nota;
   $("sched-period-subtitle").textContent = `${verifica} · ${periodo}.`;
-  $("data-updated-badge").textContent = verifica;
   $("data-source-note").textContent = `${periodo}. Fonte: PDF di T-Mobility S.r.l., calendario del portale ASTRAL UdR 6.`;
-  $("fonti-list").innerHTML = dati.linee.map((l) =>
-    `<a href="${pulito(l.fonte.url)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg border border-hairline bg-canvas hover:bg-zinc-200/70 text-xs font-semibold text-ink transition">PDF ${pulito(l.codice)} ↗</a>`).join("");
+  $("fonti-list").innerHTML = `Orari usati: ${dati.linee.map((l) => `<a href="${pulito(l.fonte.url)}" target="_blank" rel="noopener noreferrer">PDF ${pulito(l.codice)} ↗</a>`).join(" · ")}`;
 }
 
 function disegnaAvvisi() {
@@ -446,19 +444,14 @@ function disegnaAvvisi() {
       link: GESTORE, etichetta_link: "Prospetti PDF T-Mobility",
     });
   }
-  $("notices-count-label").textContent = `${attivi.length} ${attivi.length === 1 ? "avviso" : "avvisi"}`;
   $("desk-info-badge").textContent = attivi.length;
   $("desk-info-badge").classList.toggle("hidden", !attivi.length);
   $("mob-info-dot").classList.toggle("hidden", !attivi.length);
   scrivi("notices-board", attivi.map((a) => `<article class="rounded-xl border p-4 space-y-1.5 ${a.importante ? "border-amber-200 bg-amber-50/40" : "border-hairline bg-surface"}">
-    <div class="flex items-center gap-2 min-w-0">
-      <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${a.importante ? "bg-amber-700 text-white" : "bg-zinc-200 text-ink"} shrink-0">${pulito(a.categoria)}</span>
-      <span class="text-[11px] font-medium text-muted tabular truncate">${pulito(a.data)}</span>
-    </div>
     <h4 class="text-sm font-bold text-ink">${pulito(a.titolo)}</h4>
     <p class="text-xs text-muted leading-relaxed">${pulito(a.testo)}</p>
     <a href="${pulito(a.link)}" target="_blank" rel="noopener noreferrer" class="inline-block text-xs font-semibold text-ink underline mt-1">${pulito(a.etichetta_link)} ↗</a>
-  </article>`).join("") || '<div class="bg-surface border border-hairline rounded-xl p-4 text-xs text-muted">Nessun avviso attivo in bacheca.</div>');
+  </article>`).join("") || '<div class="bg-surface border border-hairline rounded-xl p-4 text-xs text-muted">Nessun avviso.</div>');
 }
 
 function avvisoGenerale(titolo, testo) {
@@ -535,7 +528,8 @@ async function ricarica() {
 
 /* ==== Azioni ==== */
 
-function apriScheda(nome) {
+function apriScheda(richiesta) {
+  const nome = SCHEDE.includes(richiesta) ? richiesta : "adesso"; // la cronologia può ricordare schede tolte
   stato.scheda = nome;
   for (const s of SCHEDE) $(`screen-${s}`).classList.toggle("hidden", s !== nome);
   for (const b of document.querySelectorAll("[data-tab]")) {
