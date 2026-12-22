@@ -155,8 +155,8 @@ export function creaMobile({ scrivi, aggiorna }) {
   /** Dov'è il bus, se è già in viaggio: la partenza dal capolinea si legge nella barra. */
   function situazione({ corsa }, m) {
     const s = statoBus(corsa.passaggi, m.minuti);
-    return s ? `<span class="w-2 h-2 rounded-full bg-live live-dot"></span>In viaggio: stimato tra ${pulito(nomeBreve(s.da.fermata))} e ${pulito(nomeBreve(s.a.fermata))}`
-      : "Non ancora partito dal capolinea";
+    return s ? `<span class="w-2 h-2 rounded-full bg-live live-dot"></span>Il bus è tra <strong>${pulito(nomeBreve(s.da.fermata))}</strong> e <strong>${pulito(nomeBreve(s.a.fermata))}</strong> <small>(stima)</small>`
+      : `Il bus è ancora al capolinea: parte alle <strong>${corsa.passaggi[0].ora}</strong>`;
   }
 
   const giornoEsteso = (data) => formattaData(data, { weekday: "long", day: "numeric", month: "long" });
@@ -191,7 +191,7 @@ export function creaMobile({ scrivi, aggiorna }) {
         <span class="m-tappa"><strong class="tabular">${primo.sali.ora}</strong><span>${pulito(nomeBreve(scelta.da))}</span></span>
         <span class="m-tappa"><strong class="tabular">${primo.scendi.ora}</strong><span>${pulito(nomeBreve(primo.scendi.fermata))}</span></span>
       </span>
-      <span class="m-barra">${barraCorsa(primo.corsa, minuti, [primo.sali.riga, primo.scendi.riga])}</span>
+      <span class="m-barra">${barraCorsa(primo.corsa, minuti, primo.sali)}</span>
       ${situa ? `<span class="m-situazione">${situa}</span>` : ""}
     </button>`);
     avanza($("m-prossimo"), primo.corsa, minuti);

@@ -44,7 +44,7 @@ body.modale-aperta { overflow: hidden; }
 .m-prossimo .m-quando { font-size: 36px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 12px; }
 .m-tappa { display: flex; align-items: baseline; gap: 12px; font-size: 16px; line-height: 1.7; }
 .m-tappa strong { font-size: 20px; min-width: 58px; }
-.m-prossimo .m-situazione { font-size: 14px; color: #D4D4D8; margin-top: 10px; }
+.m-prossimo .m-situazione { font-size: 16px; line-height: 1.4; color: #FFFFFF; margin-top: 10px; }
 .m-situazione .live-dot { display: inline-block; margin-right: 8px; }
 .m-linea { display: flex; align-items: center; gap: 8px; }
 .m-freccia { width: 18px; height: 18px; flex-shrink: 0; }

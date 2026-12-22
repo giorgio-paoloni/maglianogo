@@ -12,17 +12,19 @@
 
 /* Bus sulla mappa */
 .mp-bus { display: flex; flex-direction: column; align-items: center; }
-.mp-bus-tondo { width: 32px; height: 32px; border-radius: 9999px; border: 3px solid #FFFFFF; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
-.mp-bus-nome { margin-top: -4px; white-space: nowrap; padding: 1px 5px; border-radius: 5px; color: #FFFFFF; font-size: 10px; font-weight: 700; line-height: 1.3; }
+.mp-bus-tondo { width: 38px; height: 38px; border-radius: 9999px; border: 3px solid #FFFFFF; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); display: flex; align-items: center; justify-content: center; font-size: 19px; line-height: 1; }
+.mp-bus-nome { margin-top: -4px; white-space: nowrap; padding: 1px 6px; border: 1px solid #FFFFFF; border-radius: 6px; color: #FFFFFF; font-size: 12px; font-weight: 700; line-height: 1.3; }
 
-/* Capolinea e fermata di partenza */
-.mp-qui svg { display: block; width: 32px; height: 40px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35)); }
-.leaflet-tooltip.mp-nome { padding: 3px 7px; border: 1px solid #18181B; border-radius: 7px; color: #18181B; font-size: 13px; line-height: 1.25; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+#mp-mappa { font-family: inherit; }
+/* Nomi delle fermate: neri i capolinea, rossa quella di chi guarda */
+.mp-qui svg { display: block; width: 44px; height: 55px; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4)); }
+.leaflet-tooltip.mp-nome { margin: 0; padding: 2px 6px; border: 1px solid #A1A1AA; border-radius: 7px; color: #18181B; font-family: inherit; font-size: 13px; line-height: 1.25; white-space: nowrap; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
 .leaflet-tooltip.mp-nome::before { display: none; }
+.leaflet-tooltip.mp-nascosto { display: none; }
 .mp-nome strong, .mp-nome small { display: block; }
-.mp-nome small { font-size: 12px; color: #52525B; }
-.leaflet-tooltip.mp-nome-qui { border-color: #DC2626; }
-.mp-nome-qui small { color: #B91C1C; font-weight: 600; }
+.mp-nome small { font-size: 12px; font-weight: 500; }
+.leaflet-tooltip.mp-nome-capolinea { padding: 4px 8px; border-color: #FFFFFF; background: #18181B; color: #FFFFFF; font-size: 14px; }
+.leaflet-tooltip.mp-nome-qui { padding: 5px 9px; border: 2px solid #FFFFFF; background: #B91C1C; color: #FFFFFF; font-size: 16px; }
 
 /* Linee che si completano */
 .mp-linee { display: grid; gap: 10px; align-content: start; }
@@ -35,10 +37,15 @@
 .mp-fatta { position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 1%); border-radius: 9999px; background: var(--c); transition: width 1s linear; }
 .mp-fermata { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 9999px; border: 2.5px solid var(--c); background: #FFFFFF; transform: translate(-50%, -50%); }
 .mp-superata { background: var(--c); }
-/* Partenza e arrivo scelti */
-.mp-scelta { width: 18px; height: 18px; border-width: 4px; }
-.mp-mezzo { position: absolute; top: 50%; left: calc(var(--p, 0) * 1%); width: 28px; height: 28px; border-radius: 9999px; border: 2px solid #FFFFFF; background: var(--c); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; transform: translate(-50%, -50%); transition: left 1s linear; }
-.mp-capolinea { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #52525B; }
+/* Fermata di chi guarda: nome sopra la barra, con la punta sul pallino rosso */
+.mp-tratta .mp-scelta { width: 20px; height: 20px; border: 4px solid #FFFFFF; background: #DC2626; box-shadow: 0 0 0 2px #DC2626; }
+.mp-mia { position: relative; display: block; margin: 0 12px 20px; }
+.mp-mia::after { content: ""; position: absolute; top: 100%; left: calc(var(--q) * 1%); border: 7px solid transparent; border-top-color: #B91C1C; transform: translateX(-50%); }
+.mp-mia-nome { position: relative; left: calc(var(--q) * 1%); display: inline-block; max-width: 100%; padding: 4px 10px; border-radius: 9px; background: #B91C1C; color: #FFFFFF; line-height: 1.25; transform: translateX(calc(var(--q) * -1%)); }
+.mp-mia-nome small { display: block; font-size: 12px; font-weight: 500; }
+.mp-mia-nome strong { display: block; font-size: 16px; }
+.mp-mezzo { position: absolute; top: 50%; left: calc(var(--p, 0) * 1%); width: 34px; height: 34px; border-radius: 9999px; border: 3px solid #FFFFFF; background: var(--c); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1; transform: translate(-50%, -50%); transition: left 1s linear; }
+.mp-capolinea { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; font-size: 14px; color: #52525B; }
 .mp-capolinea > span:last-child { text-align: right; }
 .mp-capolinea strong { display: block; font-size: 14px; color: #111315; }
 .mp-prossima { display: block; margin-top: 6px; font-size: 14px; color: #3F3F46; }
@@ -53,5 +60,5 @@
 /* Barra nella scheda scura del prossimo bus */
 .m-barra { display: block; margin-top: 18px; }
 .m-barra .mp-tratta { margin-bottom: 16px; background: #52525B; }
-.m-barra .mp-capolinea { color: #D4D4D8; }
+.m-barra .mp-capolinea { color: #F4F4F5; }
 .m-barra .mp-capolinea strong { color: #FFFFFF; }
