@@ -255,7 +255,7 @@ input[type="range"]::-webkit-slider-thumb {
 .text-ink { color: #111315; }
 .text-muted { color: #5A616A; }
 .text-white { color: #FFFFFF; }
-.text-tu256 { color: #D97706; }
+.text-tu256 { color: #B45309; }
 .text-zinc-300 { color: #D4D4D8; }
 .text-zinc-400 { color: #A1A1AA; }
 .text-amber-700 { color: #B45309; }
@@ -337,6 +337,9 @@ input[type="range"]::-webkit-slider-thumb {
 .whitespace-nowrap { white-space: nowrap; }
 .underline { text-decoration: underline; }
 .list-disc { list-style-type: disc; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.bg-amber-700 { background-color: #B45309; }
 
 /* Interazione & Effetti */
 .opacity-45 { opacity: 0.45; }

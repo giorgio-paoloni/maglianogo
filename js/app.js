@@ -2,6 +2,7 @@ import { adessoARoma, aggiungiGiorni, formattaData, inVigore, tipoGiorno } from 
 import { passaggi, prossimaCorsa, prossimoPassaggio, statoBus } from "./corse.js";
 import { ASPETTO, attesa, barra, inTesto, linkTreni, nomeBreve, nomeEsteso, pulito, STAZIONE, targa, tratta } from "./componenti.js";
 import { caricaAvvisi, caricaOrari } from "./dati.js";
+import { creaMobile } from "./mobile.js";
 import { creaNavigazione } from "./navigazione.js";
 import { creaSimulatore } from "./simulatore.js";
 
@@ -11,7 +12,7 @@ const SCHEDE = ["adesso", "linee", "biglietti", "info"];
 const VERSI = ["andata", "ritorno"];
 const TIPI = { feriale: "Feriale", sabato: "Sabato", festivo: "Festivo" };
 
-let dati, avvisi, corse, fermate, sim, salvati = false;
+let dati, avvisi, corse, fermate, sim, mobile, salvati = false;
 const stato = {
   scheda: "adesso", linea: "TU257", verso: "andata", evidenziata: null,
   lineaTab: "TU257", versoTab: "andata", tipoTab: "feriale", modale: null, ultimaData: null, inAlto: false,
@@ -266,10 +267,25 @@ function disegnaFermate(m) {
 
 /* ==== Finestre di dettaglio ==== */
 
+let ritorno = null; // elemento da cui si è aperta la finestra
+
 function apriModale(intestazione, corpo) {
+  const chiusa = $("detail-modal").classList.contains("hidden");
   scrivi("modal-header", intestazione);
   scrivi("modal-body", corpo);
+  if (!chiusa) return;
+  ritorno = document.activeElement;
   $("detail-modal").classList.remove("hidden");
+  document.body.classList.add("modale-aperta");
+  $("modal-body").scrollTop = 0;
+  $("detail-modal").querySelector("[data-azione=closeModal]").focus();
+}
+
+function nascondiModale() {
+  if ($("detail-modal").classList.contains("hidden")) return;
+  $("detail-modal").classList.add("hidden");
+  document.body.classList.remove("modale-aperta");
+  if (ritorno?.isConnected) ritorno.focus({ preventScroll: true });
 }
 
 function mostraFermata(nome) {
@@ -281,7 +297,7 @@ function mostraFermata(nome) {
     .sort((a, b) => a.p.min - b.p.min);
   apriModale(`<h3 class="text-sm font-bold text-ink truncate">${pulito(nomeBreve(nome))}</h3>
     <p class="text-[11px] text-muted truncate">${pulito(nomeEsteso(nome))} · Orari indicativi</p>`,
-  `<button type="button" data-azione="focusStopInMetro" data-valore="${pulito(nome)}" class="w-full py-2 px-3 rounded-lg bg-active text-white text-xs font-semibold hover:bg-zinc-800 transition">Vedi sulla tratta</button>
+  `<button type="button" data-azione="focusStopInMetro" data-valore="${pulito(nome)}" class="solo-desktop w-full py-2 px-3 rounded-lg bg-active text-white text-xs font-semibold hover:bg-zinc-800 transition">Vedi sulla tratta</button>
     ${nome === STAZIONE ? `<div class="rounded-xl border border-hairline bg-canvas px-3 py-2">${linkTreni("")}</div>` : ""}
     <div>
       <p class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Tutti i passaggi, orario ${tipo} (${passa.length})</p>
@@ -291,10 +307,14 @@ function mostraFermata(nome) {
     </div>`);
 }
 
-function mostraCorsa(id) {
+/**
+ * `sali` e `scendi` sono le righe della corsa scelte nel tragitto su telefono;
+ * `data` è il giorno della corsa se non è oggi, e allora non c'è un bus da stimare.
+ */
+function mostraCorsa({ id, sali, scendi, data }) {
   const m = momento();
   const corsa = corse.find((c) => c.id === id);
-  const vivi = corsa.tipo === m.tipo ? inViaggio([corsa], m) : [];
+  const vivi = !data && corsa.tipo === m.tipo ? inViaggio([corsa], m) : [];
   const s = vivi[0];
   const { colore } = ASPETTO[corsa.linea];
   const fascia = s
@@ -303,15 +323,18 @@ function mostraCorsa(id) {
         <p class="text-[11px] text-emerald-800 tabular">${Math.round(s.percTratto)}% del tratto · Arrivo previsto tra ~${s.attesa} min (${s.a.ora})</p>
         <div class="w-full h-1.5 bg-emerald-200/70 rounded-full overflow-hidden">${barra(s.percTotale, colore)}</div>
       </div>`
-    : `<div class="rounded-xl bg-canvas border border-hairline p-3 text-xs text-muted">Corsa non prevista in transito all'orario corrente (${inTesto(m.minuti)}).</div>`;
+    : `<div class="rounded-xl bg-canvas border border-hairline p-3 text-xs text-muted">${data ? `Corsa di <strong class="text-ink">${formattaData(data, { weekday: "long", day: "numeric", month: "long" })}</strong>.`
+      : corsa.tipo === m.tipo && corsa.inizio > m.minuti
+      ? `Non ancora partito: parte alle <strong class="text-ink">${corsa.orari[0]}</strong> da ${pulito(nomeBreve(corsa.passaggi[0].fermata))}.`
+      : "Questa corsa non è in viaggio adesso."}</div>`;
   apriModale(`<div class="flex items-center gap-2">${targa(corsa.linea)}<h3 class="text-sm font-bold text-ink truncate">${pulito(corsa.nome)}</h3></div>
     <p class="text-[11px] text-muted mt-0.5">Avanzamento stimato su orario programmato (non GPS)</p>`,
   `${fascia}<div class="pt-1">${tratta({
     passaggi: corsa.passaggi, vivi, colore, modale: true,
     scheda: (p, { superata, successiva }) => `<div class="flex items-center justify-between gap-2 py-1 min-w-0">
-      <span class="text-xs ${superata ? "text-muted" : successiva ? "font-bold text-ink" : "font-medium text-ink"} truncate">${pulito(nomeBreve(p.fermata))}</span>
+      <span class="text-xs ${superata ? "text-muted" : successiva ? "font-bold text-ink" : "font-medium text-ink"} truncate">${p.riga === sali || p.riga === scendi ? `<strong class="text-ink">${pulito(nomeBreve(p.fermata))}</strong>` : pulito(nomeBreve(p.fermata))}</span>
       <div class="flex items-center gap-2 shrink-0 tabular text-xs">
-        <span class="text-[11px] text-muted">${superata ? "Superata" : s ? attesa(p.min - m.minuti) : ""}</span>
+        <span class="text-[11px] text-muted">${p.riga === sali ? "<strong class=\"text-ink\">Sali</strong> " : p.riga === scendi ? "<strong class=\"text-ink\">Scendi</strong> " : ""}${superata ? "Superata" : s ? attesa(p.min - m.minuti) : ""}</span>
         <span class="font-bold text-ink w-11 text-right">${p.ora}</span>
       </div>
     </div>`,
@@ -343,6 +366,7 @@ function disegnaTabella(m) {
     : ["border-hairline bg-surface text-muted", "Corse di oggi terminate"];
   $("sched-next-pill").className = `text-[11px] font-semibold px-2.5 py-1 rounded-md border tabular ${aspetto}`;
   $("sched-next-pill").textContent = testo;
+  mobile.disegnaOrari(stato, elenco, m);
 
   const passata = (c) => eOggi && !vive.has(c) && c.inizio < m.minuti;
   scrivi("sched-thead", `<tr class="bg-canvas text-muted border-b border-hairline"><th scope="col" class="sticky-col bg-canvas py-2.5 px-3 text-left font-bold text-ink border-r border-hairline min-w-[160px]">Fermata</th>${elenco.map((c) => {
@@ -373,7 +397,8 @@ const breve = (d) => formattaData(d, { day: "2-digit", month: "2-digit", year: "
 function disegnaFisse() {
   const periodo = `In vigore dal ${breve(dati.valido_dal)} al ${breve(dati.valido_al)}`;
   const verifica = `Orari verificati il ${breve(dati.verificato_il)}`;
-  document.querySelector("[data-verifica]").innerHTML = `<strong class="text-ink">${verifica}.</strong>${salvati ? " Copia salvata: non è stato possibile controllare gli aggiornamenti." : ""}`;
+  const nota = `<strong class="text-ink">${verifica}.</strong>${salvati ? " Copia salvata: non è stato possibile controllare gli aggiornamenti." : ""}`;
+  for (const el of document.querySelectorAll("[data-verifica]")) el.innerHTML = nota;
   $("sched-period-subtitle").textContent = `${verifica} · ${periodo}.`;
   $("data-updated-badge").textContent = verifica;
   $("data-source-note").textContent = `${periodo}. Fonte: PDF di T-Mobility S.r.l., calendario del portale ASTRAL UdR 6.`;
@@ -390,7 +415,7 @@ function disegnaAvvisi() {
   $("mob-info-dot").classList.toggle("hidden", !attivi.length);
   scrivi("notices-board", attivi.map((a) => `<article class="rounded-xl border p-4 space-y-1.5 ${a.importante ? "border-amber-200 bg-amber-50/40" : "border-hairline bg-surface"}">
     <div class="flex items-center gap-2 min-w-0">
-      <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${a.importante ? "bg-amber-500 text-white" : "bg-zinc-200 text-ink"} shrink-0">${pulito(a.categoria)}</span>
+      <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${a.importante ? "bg-amber-700 text-white" : "bg-zinc-200 text-ink"} shrink-0">${pulito(a.categoria)}</span>
       <span class="text-[11px] font-medium text-muted tabular truncate">${pulito(a.data)}</span>
     </div>
     <h4 class="text-sm font-bold text-ink">${pulito(a.titolo)}</h4>
@@ -425,6 +450,7 @@ function aggiorna() {
     avvisoGenerale("Orario non valido per oggi.", `Gli orari salvati valgono dal ${breve(dati.valido_dal)} al ${breve(dati.valido_al)}. Verifica quelli attuali sul`);
   } else avvisoGenerale();
   if (stato.scheda === "adesso") {
+    mobile.disegnaPartenze(m);
     disegnaGiorno(m);
     disegnaTratta(m);
     disegnaBus(m);
@@ -458,14 +484,14 @@ function apriScheda(nome) {
 /** Mostra la scheda e la finestra indicate dalla cronologia. */
 function applica({ scheda, modale }) {
   stato.modale = null;
-  $("detail-modal").classList.add("hidden");
+  nascondiModale();
   if (scheda !== stato.scheda || stato.inAlto) apriScheda(scheda);
   stato.inAlto = false;
   if (!dati || !modale) return;
   if (modale.tipo === "fermata") mostraFermata(modale.valore);
   else if (corse.some((c) => c.id === modale.valore)) {
-    stato.modale = modale.valore;
-    mostraCorsa(modale.valore);
+    stato.modale = { id: modale.valore, sali: modale.sali, scendi: modale.scendi, data: modale.data };
+    mostraCorsa(stato.modale);
   }
 }
 
@@ -494,6 +520,17 @@ const azioni = {
   },
   openStopModal(nome) { navigazione.vai({ modale: { tipo: "fermata", valore: nome } }); },
   openTripTrackerModal(id) { navigazione.vai({ modale: { tipo: "corsa", valore: id } }); },
+  apriViaggio(v) {
+    const [valore, sali, scendi, data] = v.split("|");
+    navigazione.vai({ modale: { tipo: "corsa", valore, sali: Number(sali), scendi: Number(scendi), data } });
+  },
+  orariLinea(linea) {
+    // Cambiando linea si resta nella stessa direzione di viaggio.
+    const verso = corseDi(stato.lineaTab, stato.versoTab, "feriale")[0].direzione.id;
+    stato.lineaTab = linea;
+    azioni.orariVerso(verso);
+  },
+  orariVerso(id) { stato.versoTab = ASPETTO[stato.lineaTab].andata === id ? "andata" : "ritorno"; aggiorna(); },
 };
 
 document.addEventListener("click", (e) => {
@@ -502,7 +539,7 @@ document.addEventListener("click", (e) => {
   if (!el?.dataset.azione) return;
   const { azione, valore } = el.dataset;
   if (!dati && azione !== "switchTab") return;
-  (azioni[azione] ?? sim?.azioni[azione])?.(valore);
+  (azioni[azione] ?? mobile?.azioni[azione] ?? sim?.azioni[azione])?.(valore);
 });
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("detail-modal").classList.contains("hidden")) chiudiModale(); });
 document.addEventListener("visibilitychange", () => { if (dati && !document.hidden) aggiorna(); });
@@ -517,6 +554,7 @@ try {
   salvati = orari.salvati;
   avvisi = bacheca;
   preparaDati();
+  mobile = creaMobile({ dati, corse, fermate, scrivi, aggiorna });
   disegnaFisse();
   if (new URLSearchParams(location.search).get("debug") === "1") {
     sim = creaSimulatore({ aggiorna, vaiA: vaiAllaTratta });

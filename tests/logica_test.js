@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { adessoARoma, aggiungiGiorni, pasqua, tipoGiorno } from "../js/calendario.js";
-import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, prossimoPassaggio, statoBus } from "../js/corse.js";
+import { corseDelGiorno, inMinuti, passaggi, prossimaCorsa, prossimoPassaggio, statoBus, tragitto } from "../js/corse.js";
 
 // Copia fissa degli orari dal 16/12/2026: la logica si prova anche quando quelli veri cambiano.
 const dati = JSON.parse(Deno.readTextFileSync(new URL("./orari_di_prova.json", import.meta.url)));
@@ -82,4 +82,16 @@ Deno.test("una corsa che ripassa dalla fermata compare una volta sola", () => {
   assert.equal(a("Madonna Grande", "05:51"), "05:52");
   assert.equal(a("Madonna Grande", "05:53"), null);
   assert.equal(a("Borghetto Stazione FS", "05:40"), null); // è l'arrivo, non una partenza
+});
+
+Deno.test("tragitto: dove salire e scendere, solo nel verso della corsa", () => {
+  const p = passaggi(andata, andata.corse.feriale[0]); // Madonna Grande, Ospedale, Madonna Grande, Frangelini, Stazione
+  const t = (da, a, ora = "00:00") => { const x = tragitto(p, da, a, inMinuti(ora)); return x && [x.sali.ora, x.scendi.ora]; };
+  const stazione = "Borghetto Stazione FS";
+  assert.deepEqual(t("Madonna Grande", stazione), ["05:50", "06:05"]);
+  assert.deepEqual(t("Madonna Grande", stazione, "05:51"), ["05:52", "06:05"]);
+  assert.equal(t("Madonna Grande", stazione, "05:53"), null);
+  assert.deepEqual(t("Ospedale", "Madonna Grande"), ["05:51", "05:52"]);
+  assert.equal(t("Madonna Grande", "Ospedale", "05:51"), null); // dopo il secondo passaggio non torna all'Ospedale
+  assert.equal(t(stazione, "Madonna Grande"), null);
 });

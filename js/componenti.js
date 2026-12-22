@@ -23,8 +23,8 @@ export function trasparente(hex, alfa) {
 // Presentazione delle linee: nomi, capolinea, fermate e orari vengono da orari.json.
 export const ASPETTO = {
   TU257: { colore: "#2563EB", etichetta: "Diretta", zone: "Ospedale · Frangelini · Stazione FS", andata: "verso-borghetto" },
-  TU255: { colore: "#059669", etichetta: "Frazioni", zone: "Chiorano · Berardelli · Casa Cantoniera", andata: "verso-magliano" },
-  TU256: { colore: "#D97706", etichetta: "Frazioni", zone: "Foglia · Campitelli · Frangelini · Giglio · Cimitero", andata: "verso-magliano" },
+  TU255: { colore: "#047857", etichetta: "Frazioni", zone: "Chiorano · Berardelli · Casa Cantoniera", andata: "verso-magliano" },
+  TU256: { colore: "#B45309", etichetta: "Frazioni", zone: "Foglia · Campitelli · Frangelini · Giglio · Cimitero", andata: "verso-magliano" },
 };
 
 export const STAZIONE = "Borghetto Stazione FS";

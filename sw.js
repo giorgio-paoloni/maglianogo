@@ -5,8 +5,8 @@ const PREFISSO = "maglianogo-";
 const CACHE = PREFISSO + VERSIONE;
 const ATTESA_RETE = 4000;
 const FILE = [
-  "./", "./css/style.css", "./js/app.js", "./js/calendario.js", "./js/componenti.js", "./js/corse.js",
-  "./js/dati.js", "./js/navigazione.js", "./js/simulatore.js", "./data/orari.json", "./data/avvisi.json",
+  "./", "./css/style.css", "./css/mobile.css", "./js/app.js", "./js/calendario.js", "./js/componenti.js", "./js/corse.js",
+  "./js/dati.js", "./js/mobile.js", "./js/navigazione.js", "./js/simulatore.js", "./data/orari.json", "./data/avvisi.json",
 ];
 
 self.addEventListener("install", (e) => {

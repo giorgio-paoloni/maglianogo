@@ -36,6 +36,16 @@ export function prossimoPassaggio(passaggi, fermata, minuti) {
   return passaggi.slice(0, -1).find((p) => p.fermata === fermata && p.min >= Math.floor(minuti)) ?? null;
 }
 
+/** Dove salire e scendere per andare da una fermata all'altra con questa corsa; null se non è possibile. */
+export function tragitto(passaggi, da, a, minuti = 0) {
+  for (const [i, sali] of passaggi.entries()) {
+    if (sali.fermata !== da || sali.min < Math.floor(minuti)) continue;
+    const scendi = passaggi.slice(i + 1).find((p) => p.fermata === a);
+    if (scendi) return { sali, scendi };
+  }
+  return null;
+}
+
 /** Stima di dove si trova il bus in base ai soli orari; null se la corsa non è in viaggio. */
 export function statoBus(passaggi, minuti) {
   const inizio = passaggi[0].min, fine = passaggi.at(-1).min;
