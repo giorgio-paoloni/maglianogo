@@ -13,6 +13,7 @@ from estrai_treni import festivo, pasquetta
 from percorsi import colloca, decodifica
 
 PORTALE = "https://udr6.astralspa.it/"
+OSPITE = "astral-spa.github.io"  # GitHub Pages, dove sta il portale
 COMUNE = "Magliano Sabina"
 STAZIONE = "Borghetto Stazione FS"
 MODELLO = RADICE / "fonti" / "modello.json"

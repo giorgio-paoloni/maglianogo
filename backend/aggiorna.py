@@ -6,11 +6,15 @@ contraddicono, o qualcosa non torna, si ferma senza cambiare nulla e l'app tiene
 """
 import argparse
 import datetime as dt
+import http.client
 import json
 import os
 import re
+import socket
+import ssl
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -23,12 +27,32 @@ MASSIMO = 20_000_000
 GIORNI_PREAVVISO = 14
 
 
+class Diretta(http.client.HTTPSConnection):
+    """Il nome del portale nel DNS è scritto male e a volte non si risolve: ci si collega a chi lo ospita.
+
+    Il certificato resta verificato per il nome del portale.
+    """
+
+    def connect(self):
+        self.sock = self._context.wrap_socket(socket.create_connection((portale.OSPITE, 443), self.timeout), server_hostname=self.host)
+
+
+class Apri(urllib.request.HTTPSHandler):
+    def https_open(self, richiesta):
+        try:
+            return super().https_open(richiesta)
+        except urllib.error.URLError as e:
+            if richiesta.host != urlsplit(portale.PORTALE).netloc or not isinstance(e.reason, socket.gaierror):
+                raise
+            return self.do_open(Diretta, richiesta, context=ssl.create_default_context())
+
+
 def scarica(url):
     # GitHub e il portale a volte non rispondono al primo colpo.
     for tentativo in range(3):
         try:
             richiesta = urllib.request.Request(url, headers={"User-Agent": "controllo-orari"})
-            with urllib.request.urlopen(richiesta, timeout=60) as r:
+            with urllib.request.build_opener(Apri).open(richiesta, timeout=60) as r:
                 contenuto = r.read(MASSIMO + 1)
             break
         except OSError as e:
