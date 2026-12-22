@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { decodifica, percorsoDi, posizioneBus, preparaPercorso, puntoA } from "../js/percorsi.js";
+import { decodifica, fermateDi, percorsoDi, posizioneBus, preparaPercorso, puntoA } from "../js/percorsi.js";
 
 const vicino = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-4, `${a} diverso da ${b}`));
 
@@ -8,7 +8,7 @@ Deno.test("il tracciato si decodifica come nell'esempio della documentazione del
 });
 
 const percorso = preparaPercorso({
-  linea: "X", verso: "andata", fermate: ["A", "B", "C"], posizioni: [0, null, 2], tracciato: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+  linea: "X", verso: "andata", fermate: ["A", "B", "C"], paline: [[1, 1], null, [3, 3]], posizioni: [0, null, 2], tracciato: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
 });
 
 Deno.test("il bus avanza lungo la strada e non oltre i capolinea", () => {
@@ -26,4 +26,10 @@ Deno.test("una corsa trova solo il percorso con le sue stesse fermate", () => {
   assert.equal(percorsoDi([percorso], corsa), percorso);
   assert.equal(percorsoDi([percorso], { ...corsa, orari: ["uno", "due", "tre"] }), null);
   assert.equal(percorsoDi([percorso], { ...corsa, linea: "Y" }), null);
+});
+
+Deno.test("le fermate sulla mappa sono quelle servite dai percorsi mostrati, senza doppioni", () => {
+  const ritorno = { fermate: ["C", "B", "A"], paline: [[3, 3], [2, 2], [1, 2]] };
+  assert.deepEqual(fermateDi([percorso]).map((f) => f.nome), ["A", "C"]);
+  assert.deepEqual(fermateDi([percorso, ritorno]).map((f) => `${f.nome} ${f.punto}`), ["A 1,1", "C 3,3", "B 2,2", "A 1,2"]);
 });

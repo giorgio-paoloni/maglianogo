@@ -20,27 +20,30 @@ export function trasparente(hex, alfa) {
   return `rgba(${r}, ${g}, ${b}, ${alfa})`;
 }
 
-// Presentazione delle linee: nomi, capolinea, fermate e orari vengono da orari.json.
-export const ASPETTO = {
-  TU257: { colore: "#2563EB", etichetta: "Diretta", zone: "Ospedale · Frangelini · Stazione FS", andata: "verso-borghetto" },
-  TU255: { colore: "#047857", etichetta: "Frazioni", zone: "Chiorano · Berardelli · Casa Cantoniera", andata: "verso-magliano" },
-  TU256: { colore: "#B45309", etichetta: "Frazioni", zone: "Foglia · Campitelli · Frangelini · Giglio · Cimitero", andata: "verso-magliano" },
-};
+// Nomi, colori e testi di linee e fermate arrivano da linee.json: qui si applicano soltanto.
+let info = {};
+export function usaInfo(nuove) { info = nuove ?? {}; }
 
-export const STAZIONE = "Borghetto Stazione FS";
-const TRENI = "https://iechub.rfi.it/ArriviPartenze/ArrivalsDepartures/Monitor?placeId=1120&arrivals=False";
+const SENZA_ASPETTO = { colore: "#52525B", etichetta: "", zone: "" };
+export const aspetto = (codice) => ({ ...SENZA_ASPETTO, ...info.linee?.[codice] });
+export const nomeVerso = (id) => info.versi?.[id] ?? id;
+export const inEvidenza = () => info.in_evidenza ?? [];
+export const tragittoIniziale = () => info.tragitto_iniziale ?? {};
 
-export const nomeBreve = (f) => (f === STAZIONE ? "Stazione FS Borghetto" : f);
-export const nomeEsteso = (f) => (f === STAZIONE ? `Civita Castellana / ${f}`
-  : f === "Madonna Grande" ? `Magliano Sabina / ${f}` : `Magliano S. / ${f}`);
+const fermata = (f) => info.fermate?.[f] ?? {};
+export const nomeBreve = (f) => fermata(f).breve ?? f;
+export const nomeCapolinea = (f) => fermata(f).capolinea ?? nomeBreve(f);
+export const nomeEsteso = (f) => [fermata(f).comune ?? info.comune, f].filter(Boolean).join(" / ");
+/** Tabellone dei treni della fermata, se è una stazione. */
+export const treni = (f) => fermata(f).treni;
 
 export const targa = (codice, piccola = false) =>
-  `<span class="${piccola ? "text-[10px]" : "text-[11px]"} font-bold px-1.5 py-0.5 rounded text-white shrink-0" style="background:${ASPETTO[codice].colore}">${pulito(codice)}</span>`;
+  `<span class="${piccola ? "text-[10px]" : "text-[11px]"} font-bold px-1.5 py-0.5 rounded text-white shrink-0" style="background:${aspetto(codice).colore}">${pulito(codice)}</span>`;
 
-export const linkTreni = (classi = "mt-2 pt-2 border-t border-hairline/70") => `
+export const linkTreni = (f, classi = "mt-2 pt-2 border-t border-hairline/70") => `
   <div class="${classi} flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-muted">
     <span class="truncate">🚆 <strong class="text-ink">Treni FL1:</strong> partenze e ritardi</span>
-    <a href="${pulito(TRENI)}" target="_blank" rel="noopener noreferrer" class="font-semibold text-ink underline shrink-0">Tabellone RFI ↗</a>
+    <a href="${pulito(treni(f))}" target="_blank" rel="noopener noreferrer" class="font-semibold text-ink underline shrink-0">Tabellone RFI ↗</a>
   </div>`;
 
 export const barra = (perc, colore) =>

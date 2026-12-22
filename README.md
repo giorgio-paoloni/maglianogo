@@ -11,7 +11,18 @@ Progetto indipendente, **non affiliato** al Comune di Magliano Sabina, ad ASTRAL
 | `frontend/` | L'app: pagina, stile, logica, icone e `data/` con orari e avvisi | Nel browser; è l'unica parte pubblicata |
 | `backend/` | Gli script che leggono i PDF del gestore, e i PDF in `fonti/` | Su GitHub ogni mattina, oppure a mano |
 
-Il punto di contatto è `frontend/data/orari.json`: il backend lo scrive, una persona lo verifica, il frontend lo legge. Il frontend non usa nulla di `backend/`. Non c'è un server attivo: gli orari sono file pubblicati insieme all'app.
+Il punto di contatto è `frontend/data/`: il backend prepara i file, il frontend applica quello che trova. Il frontend non usa nulla di `backend/` e non contiene orari, colori, nomi di linee o fermate.
+
+| Per cambiare | Modifica | Poi esegui |
+|---|---|---|
+| Orari | PDF del gestore (vedi "Aggiornare gli orari") | `python backend/controlla_fonti.py` |
+| Colori, descrizioni e nomi di linee e fermate | `backend/fonti/linee.json` | `python backend/prepara_dati.py` |
+| Fermate e percorsi sulla mappa | `backend/fonti/fermate.json`, `percorsi.json` | `python backend/prepara_dati.py` |
+| Avvisi | `frontend/data/avvisi.json` | – |
+
+Chi ha l'app aperta riceve i dati nuovi da solo: li cerca ogni 5 minuti e quando torna la rete o si riapre l'app, senza ricaricare la pagina. Se sono guasti restano quelli in uso.
+
+Non c'è un server attivo: gli orari sono file pubblicati insieme all'app.
 
 ## Avvio
 
@@ -40,7 +51,7 @@ Nome e icona stanno in `frontend/manifest.webmanifest` (Android) e in `frontend/
 
 ## Fermata più vicina
 
-Le coordinate delle paline stanno in `backend/fonti/fermate.json`, prese dalla mappa ufficiale ASTRAL. `python backend/prepara_mappa.py` ne ricava `frontend/data/fermate.json`, che è quello che usa l'app. Se un nuovo orario aggiunge una fermata senza coordinate i test lo segnalano. La posizione di chi usa l'app si legge solo su richiesta e non lascia il dispositivo.
+Le coordinate delle paline stanno in `backend/fonti/fermate.json`, prese dalla mappa ufficiale ASTRAL. `python backend/prepara_dati.py` ne ricava `frontend/data/fermate.json`, che è quello che usa l'app. Se un nuovo orario aggiunge una fermata senza coordinate i test lo segnalano. La posizione di chi usa l'app si legge solo su richiesta e non lascia il dispositivo.
 
 ## Mappa
 
@@ -50,7 +61,7 @@ I percorsi stradali vengono dalla mappa ufficiale ASTRAL. Se un nuovo orario cam
 
 ```
 python backend/importa_percorsi.py pagina.html
-python backend/prepara_mappa.py
+python backend/prepara_dati.py
 ```
 
 La mappa usa [Leaflet](https://leafletjs.com) 1.9.4, incluso in `frontend/lib/` (licenza BSD-2), con lo sfondo di [OpenStreetMap](https://www.openstreetmap.org/copyright), che richiede la rete.

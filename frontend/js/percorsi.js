@@ -38,6 +38,13 @@ export function percorsoDi(percorsi, { linea, direzione, orari }) {
     && p.righe.every((r, i) => (r === null) === (orari[i] === null))) ?? null;
 }
 
+/** Fermate servite dai percorsi dati, una volta sola per palina. */
+export function fermateDi(percorsi) {
+  const viste = new Map();
+  for (const p of percorsi) p.paline.forEach((punto, i) => { if (punto) viste.set(`${p.fermate[i]} ${punto}`, { nome: p.fermate[i], punto }); });
+  return [...viste.values()];
+}
+
 /** Punto [lat, lon] a una certa distanza dalla partenza. */
 export function puntoA({ punti, metri }, distanzaPercorsa) {
   const fine = metri.length - 1;

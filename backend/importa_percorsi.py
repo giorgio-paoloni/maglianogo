@@ -3,7 +3,7 @@
 Uso, dalla cartella del progetto:  python backend/importa_percorsi.py pagina.html
 "pagina.html" è https://udr6.astralspa.it/ salvata dal browser. Ogni corsa dell'app viene
 abbinata a quella del portale per linea, direzione, giorno e orario di ogni fermata; se
-anche una sola non torna, lo script si ferma. Poi esegui prepara_mappa.py.
+anche una sola non torna, lo script si ferma. Poi esegui prepara_dati.py.
 """
 import json
 import math
@@ -103,6 +103,7 @@ def main():
                     tutte = colloca(decodifica(tracciato), [fermate[i][3:5] for _, i in serviti])
                     percorso = {"linea": linea["codice"], "verso": direzione["id"], "codice": forma,
                                 "fermate": direzione["fermate"],
+                                "paline": [None if k is None else fermate[serviti[k][1]][3:5] for k in righe],
                                 "posizioni": [None if k is None else tutte[k] for k in righe], "tracciato": tracciato}
                     chiave = (linea["codice"], direzione["id"], tuple(k is None for k in righe))
                     if percorsi.setdefault(chiave, percorso) != percorso:

@@ -1,6 +1,6 @@
 // Schermate per telefono: "Partenze" (da dove, verso dove, quando) e "Orari".
 import { aggiungiGiorni, formattaData, tipoGiorno } from "./calendario.js";
-import { ASPETTO, linkTreni, nomeBreve, pulito, STAZIONE, targa } from "./componenti.js";
+import { aspetto, linkTreni, nomeBreve, nomeVerso, pulito, targa, tragittoIniziale, treni } from "./componenti.js";
 import { statoBus, tragitto } from "./corse.js";
 import { caricaCoordinate } from "./dati.js";
 import { daProporre, inMetri, piuVicine, trovaPosizione, troppoLontano } from "./vicino.js";
@@ -40,14 +40,14 @@ function leggiScelta() {
 
 export function creaMobile({ scrivi, aggiorna }) {
   let dati, corse, successivo, nomi;
-  const scelta = { da: "Madonna Grande", a: STAZIONE, ...leggiScelta() };
+  const scelta = { ...tragittoIniziale(), ...leggiScelta() };
 
   /** Orari da mostrare; se cambiano le fermate, una scelta che non esiste più torna a quella iniziale. */
   function usa(periodo) {
     ({ dati, corse, successivo } = periodo);
     nomi = periodo.fermate.map((f) => f.nome);
     if (!nomi.includes(scelta.da) || !nomi.includes(scelta.a) || scelta.da === scelta.a) {
-      Object.assign(scelta, { da: "Madonna Grande", a: STAZIONE });
+      Object.assign(scelta, { da: corse[0].passaggi[0].fermata, a: corse[0].passaggi.at(-1).fermata }, tragittoIniziale());
     }
     disegnaScelta();
   }
@@ -72,7 +72,7 @@ export function creaMobile({ scrivi, aggiorna }) {
   /** Cambia la partenza e tiene la destinazione, se da lì ci si arriva. */
   function parti(da) {
     const arrivi = raggiungibili(da);
-    const a = [scelta.a, STAZIONE, "Madonna Grande", arrivi[0]].find((n) => arrivi.includes(n));
+    const a = [scelta.a, tragittoIniziale().a, tragittoIniziale().da, arrivi[0]].find((n) => arrivi.includes(n));
     imposta(da, a);
   }
 
@@ -152,14 +152,15 @@ export function creaMobile({ scrivi, aggiorna }) {
     $("m-giorno").classList.toggle("hidden", !$("m-giorno").innerHTML);
 
     const p = prossime(m);
-    const treni = [scelta.da, scelta.a].includes(STAZIONE) ? linkTreni("m-treni") : "";
+    const stazione = [scelta.da, scelta.a].find(treni);
+    const tabellone = stazione ? linkTreni(stazione, "m-treni") : "";
     const tutti = `<button type="button" class="m-secondario" data-azione="openStopModal" data-valore="${pulito(scelta.da)}">Tutti i bus che passano da ${pulito(nomeBreve(scelta.da))}</button>`;
     if (!p) {
       const mai = !raggiungibili(scelta.da).includes(scelta.a);
       scrivi("m-prossimo", `<div class="m-vuoto"><strong>${mai ? "Nessun bus diretto" : m.tipo === "scaduto" ? "Orari non validi per oggi" : "Nessun'altra corsa"}</strong>
         <p>${mai ? `Non ci sono corse dirette da ${pulito(nomeBreve(scelta.da))} a ${pulito(nomeBreve(scelta.a))}. Scegli un'altra destinazione.`
           : "Non risultano altre partenze negli orari disponibili."}</p></div>`);
-      scrivi("m-elenco", treni + tutti);
+      scrivi("m-elenco", tabellone + tutti);
       return;
     }
 
@@ -180,7 +181,7 @@ export function creaMobile({ scrivi, aggiorna }) {
     const tipo = p.tipo === "sabato" && !p.oggi ? " · orario del sabato" : "";
     const titolo = p.oggi ? "Dopo questo, oggi" : `${maiuscola(giornoEsteso(p.data))}${tipo}`;
     const passate = p.oggi ? viaggi(m.tipo).filter((v) => !p.elenco.some((x) => x.corsa === v.corsa)) : [];
-    scrivi("m-elenco", `${treni}
+    scrivi("m-elenco", `${tabellone}
       <h2 class="m-titolo">${titolo}</h2>
       ${altri.length ? `<div class="m-lista">${altri.map((v) => riga(v, { data: altroGiorno })).join("")}</div>` : `<p class="m-nota">${p.oggi ? "È l'ultima corsa di oggi." : "È l'unica corsa della giornata."}</p>`}
       ${passate.length ? `<details class="m-passate"><summary>Già partiti oggi (${passate.length})</summary><div class="m-lista">${passate.map((v) => riga(v)).join("")}</div></details>` : ""}
@@ -195,10 +196,9 @@ export function creaMobile({ scrivi, aggiorna }) {
     const viaggio = (corsa) => ({ corsa, sali: corsa.passaggi[0], scendi: corsa.passaggi.at(-1) });
     scrivi("m-orari", `
       <div class="m-scelta">${dati.linee.map((l) => `<button type="button" data-azione="orariLinea" data-valore="${pulito(l.codice)}" ${scelto(l.codice === stato.lineaTab)}>${pulito(l.codice)}</button>`).join("")}</div>
-      <p class="m-nota">Passa da ${pulito(ASPETTO[stato.lineaTab].zone.replaceAll(" · ", ", "))}.</p>
+      <p class="m-nota">Passa da ${pulito(aspetto(stato.lineaTab).zone.replaceAll(" · ", ", "))}.</p>
       <div class="m-scelta">
-        <button type="button" data-azione="orariVerso" data-valore="verso-borghetto" ${scelto(verso === "verso-borghetto")}>Per la Stazione</button>
-        <button type="button" data-azione="orariVerso" data-valore="verso-magliano" ${scelto(verso === "verso-magliano")}>Per Magliano</button>
+        ${dati.linee.find((l) => l.codice === stato.lineaTab).direzioni.map(({ id }) => `<button type="button" data-azione="orariVerso" data-valore="${pulito(id)}" ${scelto(verso === id)}>${pulito(nomeVerso(id))}</button>`).join("")}
       </div>
       <div class="m-scelta">
         <button type="button" data-azione="selectScheduleType" data-valore="feriale" ${scelto(stato.tipoTab === "feriale")}>Lun–Ven</button>

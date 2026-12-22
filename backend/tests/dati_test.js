@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { passaggi } from "../../frontend/js/corse.js";
-import { percorsoDi, preparaPercorso, puntoA } from "../../frontend/js/percorsi.js";
+import { fermateDi, percorsoDi, preparaPercorso, puntoA } from "../../frontend/js/percorsi.js";
 import { distanza } from "../../frontend/js/vicino.js";
 
 // Controlla gli orari prodotti dal backend prima che arrivino all'app.
@@ -108,7 +108,7 @@ Deno.test("ogni fermata ha coordinate, uguali a quelle verificate nel backend", 
   const fermate = JSON.parse(leggi("../../frontend/data/fermate.json"));
   const attese = {};
   for (const p of JSON.parse(leggi("../fonti/fermate.json")).paline) (attese[p.fermata] ??= []).push([p.lat, p.lon]);
-  assert.deepEqual(fermate, attese, "esegui python backend/prepara_mappa.py");
+  assert.deepEqual(fermate, attese, "esegui python backend/prepara_dati.py");
   for (const p of [dati, dati.prossimo]) for (const l of p?.linee ?? []) for (const d of l.direzioni) for (const f of d.fermate) {
     assert.ok(fermate[f], `${f}: aggiungi le coordinate in backend/fonti/fermate.json`);
   }
@@ -119,9 +119,19 @@ Deno.test("ogni fermata ha coordinate, uguali a quelle verificate nel backend", 
 Deno.test("ogni corsa ha il suo percorso sulla mappa, uguale a quello del backend", () => {
   const percorsi = JSON.parse(leggi("../../frontend/data/percorsi.json"));
   const fonte = JSON.parse(leggi("../fonti/percorsi.json")).percorsi.map(({ codice: _, ...p }) => p);
-  assert.deepEqual(percorsi, fonte, "esegui python backend/prepara_mappa.py");
+  assert.deepEqual(percorsi, fonte, "esegui python backend/prepara_dati.py");
   const pronti = percorsi.map(preparaPercorso);
   const fermate = JSON.parse(leggi("../../frontend/data/fermate.json"));
+  // Sulla mappa di una linea compaiono tutte e sole le sue fermate, nelle paline che usa davvero.
+  for (const l of dati.linee) {
+    const sue = fermateDi(percorsi.filter((p) => p.linea === l.codice));
+    assert.deepEqual(new Set(sue.map((f) => f.nome)), new Set(l.direzioni.flatMap((d) => d.fermate)), l.codice);
+    for (const { nome, punto } of sue) assert.ok(fermate[nome].some((f) => distanza(f, punto) < 1), `${nome}: palina sconosciuta`);
+  }
+  for (const p of pronti) p.paline.forEach((palina, i) => {
+    assert.equal(palina === null, p.righe[i] === null);
+    if (palina) assert.ok(distanza(palina, puntoA(p, p.righe[i])) < 30, `${p.linea} ${p.fermate[i]}: palina lontana dal percorso`);
+  });
   for (const p of pronti) p.righe.forEach((metri, i) => {
     if (metri === null) return;
     const lontana = Math.min(...fermate[p.fermate[i]].map((f) => distanza(f, puntoA(p, metri))));
@@ -139,5 +149,13 @@ Deno.test("ogni corsa ha il suo percorso sulla mappa, uguale a quello del backen
         assert.ok(kmh > 0 && kmh < 80, `${nome}, ${serviti[i].fermata}: ${Math.round(kmh)} km/h`);
       }
     }
+  }
+});
+
+Deno.test("nomi e colori delle linee sono quelli del backend e coprono tutte le linee", () => {
+  const info = JSON.parse(leggi("../../frontend/data/linee.json"));
+  assert.deepEqual(info, JSON.parse(leggi("../fonti/linee.json")), "esegui python backend/prepara_dati.py");
+  for (const p of [dati, dati.prossimo]) for (const l of p?.linee ?? []) {
+    assert.ok(info.linee[l.codice]?.colore, `${l.codice}: aggiungila in backend/fonti/linee.json`);
   }
 });

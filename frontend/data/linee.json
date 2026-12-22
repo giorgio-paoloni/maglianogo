@@ -1,0 +1,48 @@
+{
+  "linee": {
+    "TU257": {
+      "colore": "#2563EB",
+      "etichetta": "Diretta",
+      "zone": "Ospedale · Frangelini · Stazione FS",
+      "andata": "verso-borghetto"
+    },
+    "TU255": {
+      "colore": "#047857",
+      "etichetta": "Frazioni",
+      "zone": "Chiorano · Berardelli · Casa Cantoniera",
+      "andata": "verso-magliano"
+    },
+    "TU256": {
+      "colore": "#B45309",
+      "etichetta": "Frazioni",
+      "zone": "Foglia · Campitelli · Frangelini · Giglio · Cimitero",
+      "andata": "verso-magliano"
+    }
+  },
+  "versi": {
+    "verso-borghetto": "Per la Stazione",
+    "verso-magliano": "Per Magliano"
+  },
+  "comune": "Magliano S.",
+  "fermate": {
+    "Borghetto Stazione FS": {
+      "breve": "Stazione FS Borghetto",
+      "capolinea": "Borghetto FS",
+      "comune": "Civita Castellana",
+      "treni": "https://iechub.rfi.it/ArriviPartenze/ArrivalsDepartures/Monitor?placeId=1120&arrivals=False"
+    },
+    "Madonna Grande": {
+      "comune": "Magliano Sabina"
+    }
+  },
+  "in_evidenza": [
+    "Madonna Grande",
+    "Borghetto Stazione FS",
+    "Ospedale",
+    "Frangelini"
+  ],
+  "tragitto_iniziale": {
+    "da": "Madonna Grande",
+    "a": "Borghetto Stazione FS"
+  }
+}

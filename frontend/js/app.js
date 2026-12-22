@@ -1,7 +1,9 @@
 import { adessoARoma, aggiungiGiorni, formattaData, inVigore, motivoFermo, scegliPeriodo, tipoGiorno } from "./calendario.js";
 import { passaggi, prossimaCorsa, prossimoPassaggio, statoBus } from "./corse.js";
-import { ASPETTO, attesa, barra, inTesto, linkTreni, nomeBreve, nomeEsteso, pulito, STAZIONE, targa, tratta } from "./componenti.js";
-import { caricaAvvisi, caricaOrari } from "./dati.js";
+import {
+  aspetto, attesa, barra, inEvidenza, inTesto, linkTreni, nomeBreve, nomeCapolinea, nomeEsteso, pulito, targa, tratta, treni, usaInfo,
+} from "./componenti.js";
+import { caricaDati, novita } from "./dati.js";
 import { creaMappa } from "./mappa.js";
 import { creaMobile } from "./mobile.js";
 import { creaNavigazione } from "./navigazione.js";
@@ -11,14 +13,15 @@ const $ = (id) => document.getElementById(id);
 const GESTORE = "https://www.tmobility.biz/servizi/trasporto-pubblico-locale/";
 const SCHEDE = ["adesso", "mappa", "linee", "biglietti", "info"];
 const VERSI = ["andata", "ritorno"];
+const CONTROLLO = 5 * 60000; // ogni quanto cercare dati nuovi, con l'app aperta
 const TIPI = { feriale: "Feriale", sabato: "Sabato", festivo: "Festivo" };
 
-// `orari` è il file intero; `dati`, `corse` e `fermate` sono del periodo in vigore,
+// `inUso` sono i dati ricevuti; `orari` è il file intero; `dati`, `corse` e `fermate` sono del periodo in vigore,
 // `successivo` di quello che lo sostituirà, se è già stato caricato.
-let orari, dati, avvisi, corse, fermate, successivo, sim, mobile, mappa, salvati = false;
+let inUso, ultimoControllo = 0, orari, dati, avvisi, corse, fermate, successivo, sim, mobile, mappa, salvati = false;
 const stato = {
-  scheda: "adesso", linea: "TU257", verso: "andata", evidenziata: null,
-  lineaTab: "TU257", versoTab: "andata", tipoTab: "feriale", modale: null, ultimaData: null, inAlto: false,
+  scheda: "adesso", linea: null, verso: "andata", evidenziata: null,
+  lineaTab: null, versoTab: "andata", tipoTab: "feriale", modale: null, ultimaData: null, inAlto: false,
 };
 
 /* ==== Dati derivati da orari.json ==== */
@@ -28,22 +31,21 @@ function preparaPeriodo(periodo) {
   const linee = new Map();
   for (const l of periodo.linee) {
     for (const verso of VERSI) {
-      const d = l.direzioni.find((x) => (x.id === ASPETTO[l.codice].andata) === (verso === "andata"));
-      const nome = (f) => (f === STAZIONE ? "Borghetto FS" : f);
+      const andata = aspetto(l.codice).andata ?? l.direzioni[0].id;
+      const d = l.direzioni.find((x) => (x.id === andata) === (verso === "andata"));
       for (const [tipo, elenco] of Object.entries(d.corse)) {
         elenco.forEach((c, i) => {
           const p = passaggi(d, c);
           corse.push({
             id: `${periodo.valido_dal}-${l.codice}-${verso}-${tipo}-${i}`, linea: l.codice, verso, tipo, direzione: d, orari: c,
-            nome: `${nome(d.da)} → ${nome(d.a)}`, passaggi: p, inizio: p[0].min, fine: p.at(-1).min,
+            nome: `${nomeCapolinea(d.da)} → ${nomeCapolinea(d.a)}`, passaggi: p, inizio: p[0].min, fine: p.at(-1).min,
           });
         });
       }
       for (const f of d.fermate) linee.set(f, (linee.get(f) ?? new Set()).add(l.codice));
     }
   }
-  const primeFermate = ["Madonna Grande", STAZIONE, "Ospedale", "Frangelini"];
-  const posto = (f) => (primeFermate.indexOf(f) + 1 || 99);
+  const posto = (f) => (inEvidenza().indexOf(f) + 1 || 99);
   const fermate = [...linee].map(([nome, l]) => ({ nome, linee: [...l] }))
     .sort((a, b) => posto(a.nome) - posto(b.nome) || a.nome.localeCompare(b.nome, "it"));
   return { dati: periodo, corse, fermate };
@@ -53,6 +55,7 @@ function preparaPeriodo(periodo) {
 function usaPeriodo({ attivo, successivo: dopo }) {
   ({ dati, corse, fermate } = preparaPeriodo(attivo));
   successivo = dopo && preparaPeriodo(dopo);
+  for (const k of ["linea", "lineaTab"]) if (!dati.linee.some((l) => l.codice === stato[k])) stato[k] = dati.linee[0].codice;
   mobile.usa({ dati, corse, fermate, successivo });
   mappa.usa({ dati, corse });
   disegnaFisse();
@@ -101,7 +104,7 @@ function scrivi(id, html) {
 function disegnaLinee(id, scelta, azione, m) {
   const vive = new Set(inViaggio(corseOggi(m), m).map((s) => s.corsa.linea));
   scrivi(id, dati.linee.map((l) => {
-    const a = ASPETTO[l.codice];
+    const a = aspetto(l.codice);
     const c = corseDi(l.codice, "andata", "feriale")[0];
     const bordo = l.codice === scelta ? "border-2 border-active bg-surface shadow-sm" : "border border-hairline bg-surface/85 hover:border-zinc-400";
     return `<button type="button" data-azione="${azione}" data-valore="${pulito(l.codice)}" aria-pressed="${l.codice === scelta}" class="rounded-xl p-3 text-left transition flex flex-col justify-between gap-1.5 ${bordo}">
@@ -140,7 +143,7 @@ function disegnaVersi(prefisso, linea, scelto) {
 function disegnaTratta(m) {
   disegnaLinee("metro-line-selector", stato.linea, "selectMetroLine", m);
   disegnaVersi("metro", stato.linea, stato.verso);
-  const { colore } = ASPETTO[stato.linea];
+  const { colore } = aspetto(stato.linea);
   const oggi = corseDi(stato.linea, stato.verso, m.tipo);
   const vivi = inViaggio(oggi, m);
   const vivo = vivi[0];
@@ -194,7 +197,7 @@ function disegnaTratta(m) {
           </div>
           <span class="text-xs sm:text-sm font-bold tabular shrink-0 ${superata ? "text-muted" : "text-ink"}">${p.ora}</span>
         </div>
-        ${p.fermata === STAZIONE ? linkTreni() : ""}
+        ${treni(p.fermata) ? linkTreni(p.fermata) : ""}
       </div>`;
     },
   }));
@@ -206,7 +209,7 @@ function disegnaGiorno(m) {
   const base = "rounded-xl border p-3.5 text-xs leading-relaxed";
   if (m.tipo === "festivo") {
     el.className = `${base} border-amber-300 bg-amber-50 text-amber-950`;
-    el.innerHTML = `<strong>Oggi non passano autobus: ${pulito(m.fermo)}.</strong> Le linee TU257, TU255 e TU256 non sono attive la domenica e nei festivi.`;
+    el.innerHTML = `<strong>Oggi non passano autobus: ${pulito(m.fermo)}.</strong> Le linee ${dati.linee.map((l) => pulito(l.codice)).join(", ")} non sono attive la domenica e nei festivi.`;
   } else if (eccezione) {
     el.className = `${base} border-amber-300 bg-amber-50 text-amber-950`;
     el.innerHTML = `<strong>Oggi vale l'orario del ${pulito(eccezione.tipo)}</strong> (${pulito(eccezione.motivo)}). Le corse mostrate ne tengono già conto.`;
@@ -249,7 +252,7 @@ function disegnaBus(m) {
       </div>
       <span class="text-xs font-bold tabular text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded shrink-0">~${s.attesa} min</span>
     </div>
-    <div class="w-full h-1.5 bg-canvas rounded-full overflow-hidden border border-hairline/60">${barra(s.percTotale, ASPETTO[s.corsa.linea].colore)}</div>
+    <div class="w-full h-1.5 bg-canvas rounded-full overflow-hidden border border-hairline/60">${barra(s.percTotale, aspetto(s.corsa.linea).colore)}</div>
     <div class="flex items-center justify-between gap-2 pt-0.5">
       <button type="button" data-azione="openTripTrackerModal" data-valore="${s.corsa.id}" class="text-xs font-semibold text-ink hover:underline">Dettaglio corsa</button>
       <button type="button" data-azione="focusTripInMetro" data-valore="${s.corsa.id}" class="text-xs font-semibold text-ink bg-canvas hover:bg-zinc-200/70 border border-hairline px-2.5 py-1 rounded-md transition">Mostra sulla tratta</button>
@@ -265,7 +268,7 @@ function disegnaFermate(m) {
       .filter(({ p }) => p).sort((a, b) => a.p.min - b.p.min).slice(0, 3);
     const elenco = partenze.map(({ c, p }) => `<div class="py-1.5 flex items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="w-2 h-2 rounded-full shrink-0" style="background:${ASPETTO[c.linea].colore}"></span>
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${aspetto(c.linea).colore}"></span>
           <span class="font-bold tabular text-ink">${p.ora}</span>
           <span class="text-muted truncate">${pulito(c.nome)}</span>
         </div>
@@ -319,7 +322,7 @@ function mostraFermata(nome) {
   apriModale(`<h3 class="text-sm font-bold text-ink truncate">${pulito(nomeBreve(nome))}</h3>
     <p class="text-[11px] text-muted truncate">${pulito(nomeEsteso(nome))} · Orari indicativi</p>`,
   `<button type="button" data-azione="focusStopInMetro" data-valore="${pulito(nome)}" class="solo-desktop w-full py-2 px-3 rounded-lg bg-active text-white text-xs font-semibold hover:bg-zinc-800 transition">Vedi sulla tratta</button>
-    ${nome === STAZIONE ? `<div class="rounded-xl border border-hairline bg-canvas px-3 py-2">${linkTreni("")}</div>` : ""}
+    ${treni(nome) ? `<div class="rounded-xl border border-hairline bg-canvas px-3 py-2">${linkTreni(nome, "")}</div>` : ""}
     ${m.fermo ? `<div class="rounded-xl border border-amber-300 bg-amber-50 text-amber-950 p-3 text-xs"><strong>Oggi non passano autobus: ${pulito(m.fermo)}.</strong> Qui sotto gli orari degli altri giorni.</div>` : ""}
     <div>
       <p class="text-[11px] font-bold uppercase tracking-wider text-muted mb-1">Tutti i passaggi, orario ${tipo} (${passa.length})</p>
@@ -339,7 +342,7 @@ function mostraCorsa({ id, sali, scendi, data }) {
   if (!corsa) return;
   const vivi = !data && corsa.tipo === m.tipo ? inViaggio([corsa], m) : [];
   const s = vivi[0];
-  const { colore } = ASPETTO[corsa.linea];
+  const { colore } = aspetto(corsa.linea);
   const fascia = s
     ? `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950 space-y-1.5">
         <p class="font-bold flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-live live-dot shrink-0"></span>Stima: ${pulito(nomeBreve(s.da.fermata))} → ${pulito(nomeBreve(s.a.fermata))}</p>
@@ -473,6 +476,7 @@ function disegnaTestata(m) {
 function aggiorna() {
   const periodi = scegliPeriodo(orari, adessoARoma().data);
   if (periodi.attivo.valido_dal !== dati?.valido_dal) usaPeriodo(periodi);
+  if (!document.hidden && Date.now() - ultimoControllo > CONTROLLO) ricarica();
   const m = momento();
   const giorno = m.data ?? `sim-${m.tipo}`;
   if (giorno !== stato.ultimaData) {
@@ -497,15 +501,32 @@ function aggiorna() {
   if (stato.modale) mostraCorsa(stato.modale);
 }
 
-/** Per chi lascia l'app aperta per giorni: se la rete manca restano gli orari già caricati. */
+/** Applica i dati ricevuti a tutta l'app. */
+function applicaDati(nuovi) {
+  ({ orari, avvisi } = nuovi);
+  usaInfo(nuovi.info);
+  usaPeriodo(scegliPeriodo(orari, adessoARoma().data));
+  inUso = nuovi;
+}
+
+/** Cerca dati nuovi e li applica senza ricaricare la pagina; se la rete manca o sono guasti restano quelli in uso. */
 async function ricarica() {
+  ultimoControllo = Date.now();
   try {
-    const [nuovi, bacheca] = await Promise.all([caricaOrari(), caricaAvvisi()]);
-    orari = nuovi.contenuto;
-    salvati = nuovi.salvati;
-    avvisi = bacheca;
-    usaPeriodo(scegliPeriodo(orari, adessoARoma().data));
-    disegnaAvvisi();
+    const letti = await caricaDati();
+    const nuovi = novita(inUso, letti);
+    if (nuovi) {
+      try {
+        applicaDati(nuovi);
+      } catch (errore) {
+        applicaDati(inUso);
+        throw errore;
+      }
+      disegnaAvvisi();
+    }
+    salvati = letti.salvati;
+    disegnaFisse();
+    await mappa.ricarica(Boolean(nuovi));
     aggiorna();
   } catch (errore) {
     console.warn(errore);
@@ -585,7 +606,7 @@ const azioni = {
     stato.lineaTab = linea;
     azioni.orariVerso(verso);
   },
-  orariVerso(id) { stato.versoTab = ASPETTO[stato.lineaTab].andata === id ? "andata" : "ritorno"; aggiorna(); },
+  orariVerso(id) { stato.versoTab = corseDi(stato.lineaTab, "andata", "feriale")[0].direzione.id === id ? "andata" : "ritorno"; aggiorna(); },
 };
 
 document.addEventListener("click", (e) => {
@@ -598,19 +619,20 @@ document.addEventListener("click", (e) => {
 });
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("detail-modal").classList.contains("hidden")) chiudiModale(); });
 document.addEventListener("visibilitychange", () => { if (dati && !document.hidden) aggiorna(); });
+addEventListener("online", () => { if (dati) ricarica(); });
 
 const navigazione = creaNavigazione(applica);
 apriScheda(navigazione.attuale().scheda);
 // Senza service worker l'app funziona comunque, ma solo con la rete.
 navigator.serviceWorker?.register(new URL("../sw.js", import.meta.url), { updateViaCache: "none" }).catch(console.warn);
 try {
-  const [caricati, bacheca] = await Promise.all([caricaOrari(), caricaAvvisi()]);
-  orari = caricati.contenuto;
+  const caricati = await caricaDati();
+  ultimoControllo = Date.now();
   salvati = caricati.salvati;
-  avvisi = bacheca;
+  usaInfo(caricati.info);
   mobile = creaMobile({ scrivi, aggiorna });
   mappa = creaMappa({ scrivi, ripresa, momento, apriCorsa: azioni.openTripTrackerModal, apriFermata: azioni.openStopModal });
-  usaPeriodo(scegliPeriodo(orari, adessoARoma().data));
+  applicaDati(novita(null, caricati));
   if (new URLSearchParams(location.search).get("debug") === "1") {
     sim = creaSimulatore({ aggiorna, vaiA: vaiAllaTratta });
   }

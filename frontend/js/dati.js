@@ -5,10 +5,22 @@ async function leggi(percorso) {
   return { contenuto: await risposta.json(), salvati: risposta.headers.has("X-Copia-Salvata") };
 }
 
-export const caricaOrari = () => leggi("../data/orari.json");
+// Il resto è un di più: se manca (null), gli orari devono funzionare lo stesso.
+const facoltativo = (percorso) => leggi(percorso).then((r) => r.contenuto).catch(() => null);
 
-// Gli avvisi sono un di più: se mancano, gli orari devono funzionare lo stesso.
-export const caricaAvvisi = () => leggi("../data/avvisi.json").then((r) => r.contenuto).catch(() => []);
+/** Tutto quello che serve per disegnare l'app. */
+export async function caricaDati() {
+  const [orari, info, avvisi] = await Promise.all([
+    leggi("../data/orari.json"), facoltativo("../data/linee.json"), facoltativo("../data/avvisi.json"),
+  ]);
+  return { orari: orari.contenuto, info, avvisi, salvati: orari.salvati };
+}
+
+/** Unisce i dati appena letti a quelli in uso: quello che manca resta com'era. null se non cambia nulla. */
+export function novita(inUso, letti) {
+  const uniti = { orari: letti.orari, info: letti.info ?? inUso?.info ?? null, avvisi: letti.avvisi ?? inUso?.avvisi ?? [] };
+  return inUso && JSON.stringify(uniti) === JSON.stringify(inUso) ? null : uniti;
+}
 
 // Servono solo per la mappa e la fermata più vicina: si leggono quando qualcuno le apre.
 export const caricaCoordinate = () => leggi("../data/fermate.json").then((r) => r.contenuto);

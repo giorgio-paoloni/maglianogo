@@ -1,8 +1,8 @@
 // Scheda "Mappa": i bus sulla mappa e le linee che si completano. Tutto è stimato dagli orari.
-import { ASPETTO, nomeBreve, pulito, targa } from "./componenti.js";
+import { aspetto, nomeBreve, pulito, targa } from "./componenti.js";
 import { statoBus } from "./corse.js";
-import { caricaCoordinate, caricaPercorsi } from "./dati.js";
-import { percorsoDi, posizioneBus, preparaPercorso } from "./percorsi.js";
+import { caricaPercorsi } from "./dati.js";
+import { fermateDi, percorsoDi, posizioneBus, preparaPercorso } from "./percorsi.js";
 
 const SFONDO = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const FONTE_SFONDO = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
@@ -22,9 +22,8 @@ async function caricaLeaflet() {
 }
 
 export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) {
-  let dati, corse, L, mappa, percorsi, preparazione, inizioPeriodo;
+  let dati, corse, L, mappa, disegni, ricevuti, percorsi, preparazione;
   let filtro = null; // codice della linea, oppure null per tutte
-  const strati = new Map(); // linea → tracciati
   const mezzi = new Map(); // id della corsa → segnaposto
 
   const mostrata = (linea) => !filtro || filtro === linea;
@@ -32,9 +31,9 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
     .map((corsa) => ({ corsa, ...statoBus(corsa.passaggi, m.minuti) })).filter((s) => s.da);
 
   async function prepara() {
-    const [leaflet, elenco, coordinate] = await Promise.all([caricaLeaflet(), caricaPercorsi(), caricaCoordinate()]);
+    const [leaflet, elenco] = await Promise.all([caricaLeaflet(), caricaPercorsi()]);
     L = leaflet;
-    percorsi = elenco.map(preparaPercorso);
+    ricevuti = elenco;
     $("mp-mappa").replaceChildren();
     mappa = L.map("mp-mappa", { zoomControl: false, minZoom: 10, maxZoom: 18 });
     L.control.zoom({ zoomInTitle: "Ingrandisci", zoomOutTitle: "Riduci" }).addTo(mappa);
@@ -42,28 +41,31 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
     const sfondo = L.tileLayer(SFONDO, { maxZoom: 19, attribution: FONTE_SFONDO }).addTo(mappa);
     sfondo.on("tileerror", () => $("mp-senza-sfondo").classList.remove("hidden"));
     sfondo.on("tileload", () => $("mp-senza-sfondo").classList.add("hidden"));
-    for (const codice of ["TU256", "TU255", "TU257"]) {
-      strati.set(codice, L.featureGroup(percorsi.filter((p) => p.linea === codice)
-        .map((p) => L.polyline(p.punti, { color: ASPETTO[codice].colore, weight: 5, opacity: 0.8, interactive: false }))));
-    }
-    for (const [nome, punti] of Object.entries(coordinate)) {
-      for (const punto of punti) {
-        L.circleMarker(punto, { radius: 6, color: "#18181B", weight: 2, fillColor: "#FFFFFF", fillOpacity: 1 })
-          .bindTooltip(pulito(nomeBreve(nome)), { direction: "top", offset: [0, -6] })
-          .on("click", () => apriFermata(nome)).addTo(mappa);
-      }
-    }
-    applicaFiltro();
+    disegni = L.featureGroup().addTo(mappa);
+    disegnaPercorsi();
+    inquadra();
   }
 
-  function applicaFiltro() {
-    if (!mappa) return;
-    for (const [linea, strato] of strati) {
-      if (mostrata(linea)) strato.addTo(mappa); else strato.remove();
+  /** Percorsi e fermate delle sole linee mostrate, dai dati ricevuti. */
+  function disegnaPercorsi() {
+    percorsi = ricevuti.map(preparaPercorso);
+    const visibili = percorsi.filter((p) => mostrata(p.linea));
+    disegni.clearLayers();
+    // La linea più corta va sopra, altrimenti le altre la coprono.
+    const lungo = (codice) => Math.max(...visibili.filter((p) => p.linea === codice).map((p) => p.metri.at(-1)));
+    for (const p of [...visibili].sort((a, b) => lungo(b.linea) - lungo(a.linea))) {
+      L.polyline(p.punti, { color: aspetto(p.linea).colore, weight: 5, opacity: 0.8, interactive: false }).addTo(disegni);
     }
-    const visibili = [...strati].filter(([linea]) => mostrata(linea)).map(([, s]) => s);
-    mappa.fitBounds(L.featureGroup(visibili).getBounds(), { padding: [16, 16], animate: false });
+    for (const { nome, punto } of fermateDi(visibili)) {
+      L.circleMarker(punto, { radius: 6, color: "#18181B", weight: 2, fillColor: "#FFFFFF", fillOpacity: 1 })
+        .bindTooltip(pulito(nomeBreve(nome)), { direction: "top", offset: [0, -6] })
+        .on("click", () => apriFermata(nome)).addTo(disegni);
+    }
   }
+
+  const inquadra = () => mappa.fitBounds(disegni.getBounds(), { padding: [16, 16], animate: false });
+
+  const togliMezzi = () => { for (const [id, mezzo] of mezzi) { mezzo.remove(); mezzi.delete(id); } };
 
   function disegnaMezzi(vivi) {
     if (!mappa) return;
@@ -79,7 +81,7 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
         mezzo = L.marker(punto, {
           title: `${linea} ${nome}, posizione stimata`, alt: `Bus ${linea} ${nome}`, zIndexOffset: 1000,
           icon: L.divIcon({ className: "mp-bus", iconSize: [44, 44], iconAnchor: [22, 22],
-            html: `<span class="mp-bus-tondo" style="background:${ASPETTO[linea].colore}">🚌</span><span class="mp-bus-nome" style="background:${ASPETTO[linea].colore}">${pulito(linea)}</span>` }),
+            html: `<span class="mp-bus-tondo" style="background:${aspetto(linea).colore}">🚌</span><span class="mp-bus-nome" style="background:${aspetto(linea).colore}">${pulito(linea)}</span>` }),
         }).on("click", () => apriCorsa(id)).addTo(mappa);
         mezzi.set(id, mezzo);
       } else mezzo.setLatLng(punto);
@@ -91,7 +93,7 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
   /** Linea orizzontale con le fermate; il riempimento e il bus seguono la variabile --p. */
   const tratta = (corsa, stato) => {
     const inizio = corsa.passaggi[0].min, durata = corsa.passaggi.at(-1).min - inizio;
-    return `<span class="mp-tratta${stato ? "" : " mp-ferma"}" style="--c:${ASPETTO[corsa.linea].colore}">
+    return `<span class="mp-tratta${stato ? "" : " mp-ferma"}" style="--c:${aspetto(corsa.linea).colore}">
       <span class="mp-fatta"></span>
       ${corsa.passaggi.map((p) => `<span class="mp-fermata${stato && p.min <= stato.da.min ? " mp-superata" : ""}" style="left:${(((p.min - inizio) / durata) * 100).toFixed(2)}%"></span>`).join("")}
       ${stato ? '<span class="mp-mezzo" aria-hidden="true">🚌</span>' : ""}</span>`;
@@ -138,8 +140,24 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
   return {
     usa(periodo) {
       ({ dati, corse } = periodo);
-      if (inizioPeriodo !== dati.valido_dal) for (const [id, mezzo] of mezzi) { mezzo.remove(); mezzi.delete(id); }
-      inizioPeriodo = dati.valido_dal;
+      if (filtro && !dati.linee.some((l) => l.codice === filtro)) filtro = null;
+      togliMezzi();
+    },
+    /** Rilegge i percorsi, se la mappa è già stata aperta, e ridisegna quello che è cambiato. */
+    async ricarica(altroCambiato) {
+      if (!mappa) return;
+      const nuovi = await caricaPercorsi();
+      if (!altroCambiato && JSON.stringify(nuovi) === JSON.stringify(ricevuti)) return;
+      const prima = ricevuti;
+      try {
+        ricevuti = nuovi;
+        disegnaPercorsi();
+      } catch (errore) {
+        ricevuti = prima;
+        disegnaPercorsi();
+        throw errore;
+      }
+      togliMezzi();
     },
     disegna,
     /** Da chiamare quando la scheda diventa visibile: la mappa ha bisogno delle sue misure. */
@@ -154,6 +172,6 @@ export function creaMappa({ scrivi, ripresa, apriCorsa, apriFermata, momento }) 
         if (!mappa) $("mp-mappa").textContent = "Non riesco a caricare la mappa. Le linee qui sotto funzionano lo stesso.";
       }
     },
-    azioni: { filtraMappa(codice) { filtro = codice || null; applicaFiltro(); disegna(momento()); } },
+    azioni: { filtraMappa(codice) { filtro = codice || null; if (mappa) { disegnaPercorsi(); inquadra(); } disegna(momento()); } },
   };
 }
